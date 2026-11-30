@@ -2,6 +2,11 @@
   publish = "."
   functions = "netlify/functions"
 
+# SHEET_TAB only holds a spreadsheet tab name (not sensitive). It is a common
+# word that also appears in source and dependencies, so skip it in secrets scanning.
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "SHEET_TAB"
+
 [[headers]]
   for = "/sw.js"
   [headers.values]
