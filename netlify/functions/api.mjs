@@ -4,11 +4,12 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { getUsers } from '../lib/sheets.mjs';
 import { sign, verify } from '../lib/session.mjs';
 import { readAll, appendOne, updateOne, LABEL, ConflictError } from '../lib/history.mjs';
+import { applyToJadwal } from '../lib/jadwal.mjs';
 
 const BACKEND_ROLES = ['tl', 'admin', 'superadmin'];
 const TYPES = ['cuti', 'sakit', 'tukar', 'tambah', 'izin'];
 const RANGE_TYPES = ['cuti', 'sakit']; // hanya ini yang boleh rentang tanggal
-const SHIFT_TYPES = ['sakit', 'izin']; // hanya ini yang memakai shift
+const SHIFT_TYPES = ['sakit', 'izin', 'tambah']; // jenis yang memilih shift (shift Tukar Tanggal diambil dari jadwal)
 const OPERATOR_TYPES = ['cuti', 'sakit']; // Operator hanya boleh Cuti dan Sakit
 const T = { cuti: 'Cuti', sakit: 'Sakit', tukar: 'Tukar Tanggal', tambah: 'Tambah Hari Kerja', izin: 'Izin' };
 const ACT = { approve: 'menyetujui', reject: 'menolak', check: 'sudah memeriksa', return: 'mengembalikan', cancel: 'membatalkan' };
@@ -98,7 +99,7 @@ async function createRequest(u, req) {
   const note = String(b.note || '').trim();
   if (!note) return fail('Alasan wajib diisi');
 
-  // Shift hanya untuk Sakit dan Berhalangan Hadir.
+  // Shift untuk Sakit, Izin, dan Tambah Hari Kerja.
   const shift = SHIFT_TYPES.includes(b.type) ? Number(b.shift) : null;
   if (SHIFT_TYPES.includes(b.type) && ![1, 2, 3].includes(shift)) return fail('Pilih shift');
 
@@ -148,19 +149,26 @@ async function act(u, req) {
   const catatan = String(note).trim();
   if (rule.note && !catatan) return fail('Isi catatan untuk menolak atau mengembalikan');
 
+  // Saat Admin menyelesaikan pengajuan, tulis ke sheet Jadwal. Jika gagal, status tidak berubah.
+  let jadwal = null;
+  if (action === 'check') {
+    jadwal = await applyToJadwal(r);
+    if (r.type === 'tukar' && jadwal.shift) r.shift = jadwal.shift;
+  }
+
   const at = new Date().toISOString();
   r.status = rule.to;
   r.by = u.name;
   r.at = at;
   r.noteProc = catatan.slice(0, 500);
-  r.log.push({ by: u.name, role: u.role, action, note: r.noteProc, at, via: 'backend' });
+  r.log.push({ by: u.name, role: u.role, action, note: r.noteProc, at, via: 'backend', ...(jadwal ? { jadwal } : {}) });
   try {
     await updateOne(r, rule.from);
   } catch (e) {
     if (e instanceof ConflictError) return fail('Pengajuan ini baru saja diproses orang lain. Muat ulang halaman.', 409);
     throw e;
   }
-  return json({ request: r });
+  return json({ request: r, jadwal });
 }
 
 // Karyawan membatalkan pengajuannya sendiri selama masih menunggu Team Leader.

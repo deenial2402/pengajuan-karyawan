@@ -18,7 +18,7 @@
 const { S, $, esc, fd, today, shiftTag, when, toast, api, download, saveSession, logout, watermark, t, typeName, stLabel, actLabel, roleName, prefsBar, SH, ST_CLS, BACKEND_ROLES, opsText } = App;
 
 const RANGE = ['cuti', 'sakit'];          // rentang tanggal
-const SHIFT_TYPES = ['sakit', 'izin'];    // hanya ini yang memakai shift
+const SHIFT_TYPES = ['sakit', 'izin', 'tambah'];    // hanya ini yang memakai shift
 const KINDS = ['cuti', 'sakit', 'tukar', 'tambah', 'izin'];
 const V = { tab: 'form', type: 'cuti', note: '', photos: [], reqs: [], sched: [] };
 // Operator hanya boleh Cuti dan Sakit.
@@ -215,7 +215,7 @@ const TUT = {
         'Buka tab Work Permit.',
         'Pilih jenis pengajuan. Cuti dan Sakit bisa dipilih semua karyawan. Tukar Tanggal, Tambah Hari Kerja, dan Izin hanya tersedia untuk karyawan Reguler.',
         'Isi tanggal. Cuti dan Sakit memakai Mulai dan Sampai. Izin dan Tambah Hari Kerja cukup satu tanggal. Tukar Tanggal memakai tanggal kerja yang ingin ditukar dan tanggal pengganti.',
-        'Untuk Sakit dan Izin, pilih Shift 1, Shift 2, atau Shift 3.',
+        'Untuk Sakit, Izin, dan Tambah Hari Kerja, pilih Shift 1, Shift 2, atau Shift 3.',
         'Tulis alasan dengan jelas.',
         'Tambahkan foto pendukung jika ada (opsional, maksimal 3 foto). Untuk Sakit, foto surat dokter wajib dilampirkan.',
         'Tekan Kirim. Pengajuan Anda langsung masuk ke Team Leader.',
@@ -252,7 +252,7 @@ const TUT = {
         'Open the Work Permit tab.',
         'Choose a request type. Leave and Sick Leave are available to all employees. Date Swap, Extra Workday, and Permission are only available to Regular employees.',
         'Fill in the dates. Leave and Sick Leave use Start and End. Permission and Extra Workday need one date. Date Swap uses the workday to swap and the replacement date.',
-        'For Sick Leave and Permission, choose Shift 1, Shift 2, or Shift 3.',
+        'For Sick Leave, Permission, and Extra Workday, choose Shift 1, Shift 2, or Shift 3.',
         'Write the reason clearly.',
         'Add supporting photos if you have any (optional, up to 3). For Sick Leave, the doctor’s note photo is required.',
         'Tap Submit. Your request goes straight to your Team Leader.',

@@ -110,3 +110,14 @@ export async function getUsers() {
   usersCache = { at: Date.now(), rows };
   return rows;
 }
+
+/** Menulis beberapa rentang sekaligus (satu panggilan API). Setiap item: { range, values }. */
+export async function batchUpdateValues(spreadsheetId, data) {
+  return sheetsFetch(`${spreadsheetId}/values:batchUpdate`, {
+    method: 'POST',
+    body: JSON.stringify({
+      valueInputOption: 'RAW',
+      data: data.map(({ range, values }) => ({ range, values })),
+    }),
+  });
+}

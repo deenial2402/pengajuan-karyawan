@@ -22,8 +22,8 @@ const KEY = Object.fromEntries(Object.entries(LABEL).map(([k, v]) => [v, k]));
 export const LAYOUT = {
   cuti: { tab: 'Cuti', mid: ['from', 'to', 'days'] },
   sakit: { tab: 'Sakit', mid: ['from', 'to', 'days', 'shift'] },
-  tukar: { tab: 'Tukar Tanggal', mid: ['from', 'to'] },
-  tambah: { tab: 'Tambah Hari Kerja', mid: ['from'] },
+  tukar: { tab: 'Tukar Tanggal', mid: ['from', 'to', 'shift'] },
+  tambah: { tab: 'Tambah Hari Kerja', mid: ['from', 'shift'] },
   izin: { tab: 'Izin', mid: ['from', 'shift'] },
 };
 const TYPES = Object.keys(LAYOUT);
