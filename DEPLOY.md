@@ -79,7 +79,7 @@ ID spreadsheet ada di alamat setelah `/d/` dan sebelum `/edit`.
 
 Setelah mengubah kode atau variabel, pilih **Deploys → Trigger deploy → Clear cache and deploy site**.
 
-Setiap kali kode diperbarui, naikkan nomor versi di `sw.js` (misalnya `pengajuan-v24` menjadi `pengajuan-v25`). Dengan begitu browser pengguna memuat versi terbaru.
+Setiap kali kode diperbarui, naikkan nomor versi di `sw.js` (misalnya `pengajuan-v25` menjadi `pengajuan-v26`). Dengan begitu browser pengguna memuat versi terbaru.
 
 ---
 

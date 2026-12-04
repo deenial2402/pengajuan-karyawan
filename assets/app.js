@@ -24,8 +24,8 @@ const App = (() => {
       photo_doctor: 'Foto surat dokter', photo_support: 'Foto pendukung', photo_hint: '(opsional, maks. 3)',
       upload_photo: 'Unggah foto', btn_send: 'Kirim', btn_download: 'Unduh', btn_delete: 'Hapus', btn_upload: 'Unggah',
       view_photos: 'Lihat {n} foto', close_hint: 'Ketuk untuk menutup',
-      st_menunggu_tl: 'Menunggu Approval Team Leader', st_disetujui_tl: 'Menunggu Validasi Admin', st_selesai: 'Selesai', st_ditolak_tl: 'Ditolak Team Leader', st_dikembalikan: 'Dikembalikan Admin',
-      act_approve: 'menyetujui', act_reject: 'menolak', act_check: 'sudah memvalidasi', act_return: 'mengembalikan',
+      st_menunggu_tl: 'Menunggu persetujuan TL', st_disetujui_tl: 'Menunggu Validasi Admin', st_selesai: 'Selesai', st_ditolak_tl: 'Ditolak Team Leader', st_dikembalikan: 'Dikembalikan Admin',
+      act_approve: 'menyetujui', act_reject: 'menolak', act_check: 'sudah memvalidasi', act_return: 'mengembalikan', act_ajukan: 'mengajukan', act_edit: 'mengubah pengajuan',
       btn_approve: 'Setujui', btn_reject: 'Tolak', btn_check: 'Validasi', btn_return: 'Kembalikan',
       note_optional: 'Catatan (opsional)', note_required: 'Catatan (wajib jika menolak atau mengembalikan)', note_needed: 'Isi catatan dulu',
       empty_hist: 'Belum ada pengajuan. Mulai dari tab Work Permit.',
@@ -136,7 +136,7 @@ const App = (() => {
   function watermark(u) {
     if (!u) return;
     const dark = prefs.theme === 'dark';
-    const txt = `Confidential ${u.ops || u.id} & ${u.name}`;
+    const txt = `Rahasia · ${u.ops || u.id} · ${u.name}`;
     const fill = dark ? 'rgba(255,255,255,0.24)' : 'rgba(28,26,24,0.22)';
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240"><text x="8" y="124" transform="rotate(-24 240 120)" font-family="Arial,sans-serif" font-size="16" font-weight="800" letter-spacing="0.6" fill="${fill}">${esc(txt)}</text></svg>`;
     let el = document.getElementById('wm');

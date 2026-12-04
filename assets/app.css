@@ -31,13 +31,8 @@ html, body {
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
 }
+html { background: var(--bg); }
 body { padding: env(safe-area-inset-top) 0 calc(28px + env(safe-area-inset-bottom)); position: relative; }
-/* Pita oranye miring di belakang konten: mengulang tepi logo */
-body::before {
-  content: ""; position: fixed; top: 0; left: 0; right: 0; height: 210px; z-index: -1;
-  background: var(--brand);
-  clip-path: polygon(0 0, 100% 0, 100% 74%, 0 100%);
-}
 
 h1, h2, h3 { margin: 0; font-weight: 800; line-height: 1.2; letter-spacing: -.02em; }
 h1 { font-size: 26px; }
@@ -340,7 +335,7 @@ th { color: var(--mut); font-weight: 700; font-size: 12px; text-transform: upper
 }
 
 .hero { padding: 6px 2px 4px; }
-.hero h2 { margin-bottom: 0; color: var(--on-brand); }
+.hero h2 { margin-bottom: 0; }
 
 /* Tombol Teruskan ke WhatsApp */
 .wa-btn {

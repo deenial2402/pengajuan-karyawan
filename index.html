@@ -207,7 +207,7 @@ function viewForm() {
   }
 
   const editBanner = V.editId ? '<p class="meta"><b>Mengubah pengajuan.</b> Jenis pengajuan tidak bisa diubah. Pengajuan bisa diubah selama belum disetujui TL.</p>' : '';
-  const photoLabel = tp === 'sakit' ? 'Foto bukti (wajib)' : 'Foto pendukung (opsional)';
+  const photoLabel = tp === 'sakit' ? 'Foto bukti' : 'Foto pendukung';
   return `${style}<div class="hero"><h2>${t('tab_work')}</h2></div>
   <div class="kinds">${kindsFor().map((k) => `<button type="button" class="kind ${k === tp ? 'on' : ''}" onclick="setType('${k}')"><b>${typeName(k)}</b><span>${t('hint_' + k)}</span></button>`).join('')}</div>
   <form class="sheet" onsubmit="send(event)">
@@ -220,7 +220,7 @@ function viewForm() {
     <label>${t('reason')}<textarea name="note" required oninput="V.note=this.value">${esc(V.note)}</textarea></label>
     <div class="field">
       ${V.editId && V.editPhotos ? `<p class="meta">Foto tersimpan: ${V.editPhotos}. Kosongkan jika tetap memakai foto lama.</p>` : ''}
-      <span class="lbl">${photoLabel} ${tp === 'sakit' ? 'Boleh berupa surat dokter atau bukti lain. Wajib dilampirkan.' : 'Opsional. Maksimal 3 foto.'}</span>
+      <span class="lbl">${photoLabel} ${tp === 'sakit' ? 'Wajib. Boleh berupa surat dokter atau bukti lain.' : 'Maksimal 3 foto.'}</span>
       <input id="fi" type="file" accept="image/*" multiple hidden onchange="addPh(this)">
       <button type="button" class="ghost" onclick="$('#fi').click()">${t('upload_photo')}</button>
       <div class="thumbs">${V.photos.map((p, i) => `<div><img src="${p}" alt=""><button type="button" onclick="rmPh(${i})" aria-label="×">×</button></div>`).join('')}</div>
