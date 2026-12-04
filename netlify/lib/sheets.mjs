@@ -85,6 +85,9 @@ export async function updateRange(spreadsheetId, range, rows) {
   });
 }
 
+// Userlevel yang dikenal. Kolom D kosong atau selain ini membuat akun tidak bisa masuk.
+const ROLES = ['karyawan', 'tl', 'admin', 'superadmin'];
+
 /** Daftar pengguna dari spreadsheet Users. */
 export async function getUsers() {
   if (usersCache.rows && Date.now() - usersCache.at < TTL) return usersCache.rows;
@@ -100,9 +103,9 @@ export async function getUsers() {
       id: String(r[0]).trim(),
       ops: String(r[1] || '').trim(),
       name: String(r[2] || '').trim(),
-      role: String(r[3] || 'karyawan').trim().toLowerCase(),
+      role: String(r[3] || '').trim().toLowerCase(),
       pin: String(r[4] || '').trim(),
-      active: String(r[5] || 'Ya').trim().toLowerCase() !== 'tidak',
+      active: String(r[5] || 'Ya').trim().toLowerCase() !== 'tidak' && ROLES.includes(String(r[3] || '').trim().toLowerCase()),
       // operator / reguler / kosong. Kosong tidak dipaksa menjadi apa pun: tanpa label, dan akses tetap penuh.
       kind: (() => { const k = String(r[6] || '').trim().toLowerCase(); return k === 'operator' || k === 'reguler' ? k : ''; })(),
     }));

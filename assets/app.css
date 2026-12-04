@@ -58,7 +58,7 @@ body::before {
 
 h1, h2, h3 { margin: 0; font-weight: 800; line-height: 1.2; letter-spacing: -.02em; }
 h1 { font-size: 26px; }
-h2 { font-size: 22px; margin: 4px 0 14px; color: var(--on-brand); }
+h2 { font-size: 22px; margin: 4px 0 14px; color: var(--ink); }
 h3 { font-size: 15px; letter-spacing: -.01em; }
 a { color: inherit; }
 main { max-width: 760px; margin: 0 auto; padding: 8px 14px 0; }
@@ -198,9 +198,9 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--brand); outline
 }
 .kinds .kind:nth-child(1) { --kc: var(--sh1); }
 .kinds .kind:nth-child(2) { --kc: var(--brand); }
-.kinds .kind:nth-child(3) { --kc: var(--sh3); }
-.kinds .kind:nth-child(4) { --kc: var(--sh2); }
-.kinds .kind:nth-child(5) { --kc: var(--mut); }
+.kinds .kind:nth-child(3) { --kc: var(--sh2); }
+.kinds .kind:nth-child(4) { --kc: var(--mut); }
+.kinds .kind:nth-child(5) { --kc: var(--sh3); }
 .kinds .kind:nth-child(2) { animation-delay: .04s; }
 .kinds .kind:nth-child(3) { animation-delay: .08s; }
 .kinds .kind:nth-child(4) { animation-delay: .12s; }
@@ -289,6 +289,8 @@ th { color: var(--mut); font-weight: 700; font-size: 12px; text-transform: upper
 .t-cuti { color: var(--info); }
 .t-sakit { color: var(--brand); }
 .t-izin { color: var(--sh3); }
+.t-tukar { color: var(--sh2); }
+.t-tambah { color: var(--mut); }
 
 /* Filter */
 .filters { display: grid; gap: 8px; margin-bottom: 12px; }
@@ -352,7 +354,7 @@ th { color: var(--mut); font-weight: 700; font-size: 12px; text-transform: upper
 }
 
 .hero { padding: 6px 2px 4px; }
-.hero h2 { margin-bottom: 0; }
+.hero h2 { margin-bottom: 0; color: var(--on-brand); }
 
 /* Tombol Teruskan ke WhatsApp */
 .wa-btn {

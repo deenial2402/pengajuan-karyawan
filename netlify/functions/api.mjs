@@ -10,7 +10,7 @@ const BACKEND_ROLES = ['tl', 'admin', 'superadmin'];
 const TYPES = ['cuti', 'sakit', 'tukar', 'tambah', 'izin'];
 const RANGE_TYPES = ['cuti', 'sakit']; // hanya ini yang boleh rentang tanggal
 const SHIFT_TYPES = ['sakit', 'izin', 'tambah']; // jenis yang memilih shift (shift Tukar Tanggal diambil dari jadwal)
-const OPERATOR_TYPES = ['cuti', 'sakit']; // Operator hanya boleh Cuti dan Sakit
+const OPERATOR_TYPES = ['cuti', 'sakit']; // Jenis operator dan Jenis kosong: hanya Cuti dan Sakit
 const T = { cuti: 'Cuti', sakit: 'Sakit', tukar: 'Tukar Tanggal', tambah: 'Tambah Hari Kerja', izin: 'Izin' };
 const ACT = { ajukan: 'mengajukan', approve: 'menyetujui', reject: 'menolak', check: 'sudah memeriksa', return: 'mengembalikan', cancel: 'membatalkan' };
 const TZ = 'Asia/Jakarta'; // WIB (GMT+7)
@@ -79,7 +79,9 @@ async function listRequests(u, url) {
 async function createRequest(u, req) {
   const b = await req.json().catch(() => null);
   if (!b || !TYPES.includes(b.type)) return fail('Jenis pengajuan tidak valid');
-  if (u.kind === 'operator' && !OPERATOR_TYPES.includes(b.type)) return fail('Jenis pengajuan ini tidak tersedia untuk akun Anda', 403);
+  // Tukar Tanggal, Tambah Hari Kerja, dan Izin hanya untuk DW Reguler.
+  const allowedTypes = u.kind === 'reguler' ? TYPES : OPERATOR_TYPES;
+  if (!allowedTypes.includes(b.type)) return fail('Jenis pengajuan ini hanya tersedia untuk DW Reguler', 403);
 
   let from = String(b.from || '');
   if (!DATE.test(from)) return fail('Tanggal tidak valid');
