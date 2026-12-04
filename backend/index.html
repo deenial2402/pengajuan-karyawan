@@ -17,14 +17,120 @@
 <script>
 const { S, $, esc, fd, today, shiftTag, when, toast, api, download, saveSession, logout, watermark, t, typeName, stLabel, actLabel, roleName, prefsBar, SH, ST_CLS, BACKEND_ROLES, opsText } = App;
 
-const TABS = ['todo', 'all', 'rekap', 'sched', 'users'];
+const TABS = ['todo', 'all', 'rekap', 'sched', 'users', 'profil', 'panduan'];
 const TAB_LABEL = { todo: 'tab_queue', all: 'tab_all', rekap: 'tab_recap', sched: 'tab_sched', users: 'tab_users' };
 const KINDS = ['cuti', 'sakit', 'tukar', 'tambah', 'izin'];
 const STATUSES = ['menunggu_tl', 'disetujui_tl', 'selesai', 'ditolak_tl', 'dikembalikan', 'dibatalkan'];
 const V = { tab: 'todo', reqs: [], users: null, sched: [], month: today().slice(0, 7), q: '', f: { status: '', type: '', from: '', to: '' } };
 
 /* ---------- Login ---------- */
+const EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const eyeBtn = () => `<button type="button" class="pw-eye" aria-label="Lihat password" aria-pressed="false" onclick="App.togglePw(this)">${EYE_SVG}</button>`;
+
+/* ---------- Lupa password atau ID ---------- */
+function openHint() { V.hint = ''; V.lupa = true; render(); }
+function closeHint() { V.lupa = false; V.hint = ''; render(); }
+function hintBox() {
+  return `<section class="sheet hint-box"><h3>Lupa password atau ID Login?</h3>
+    <p class="meta">Masukkan ID Login Anda. ID Login sama dengan Ops ID.</p>
+    <form onsubmit="hintSubmit(event)">
+      <label>ID Login<input name="login" autocapitalize="characters" required></label>
+      <div class="row"><button class="btn">Cek</button><button type="button" class="ghost" onclick="closeHint()">Kembali ke halaman masuk</button></div>
+    </form>
+    ${V.hint ? `<div class="hint-result">${V.hint}</div>` : ''}</section>`;
+}
+async function hintSubmit(e) {
+  e.preventDefault();
+  const login = e.target.elements.login.value.trim();
+  try {
+    const d = await api('hint', { login });
+    if (d.status === 'sudah_diubah') {
+      V.hint = `ID Login: <b>${esc(d.id)}</b><br>Password sudah pernah diubah. Silakan hubungi admin untuk mengatur ulang password.`;
+    } else if (d.status === 'belum_diubah') {
+      V.hint = `ID Login: <b>${esc(d.id)}</b><br>Password awal adalah angka dari Ops ID Anda, tanpa huruf "Ops". Jika tidak bisa masuk, hubungi admin.`;
+    } else {
+      V.hint = 'ID Login tidak ditemukan atau akun tidak aktif. Silakan hubungi admin.';
+    }
+  } catch (x) { V.hint = esc(x.message); }
+  render();
+}
+
+/* ---------- Profil dan ubah password ---------- */
+function viewProfile() {
+  const u = S.user;
+  const kind = u.kind === 'reguler' ? 'DW Reguler' : u.kind === 'operator' ? 'Operator' : 'Umum';
+  return `<h2>Profil</h2>
+  <section class="sheet">
+    <div class="who"><span>${esc(u.name)}</span><span>${esc(u.ops || u.id)}</span></div>
+    <p class="meta">ID Login: <b>${esc(u.id)}</b> · Jenis akun: ${kind}</p>
+  </section>
+  <section class="sheet">
+    <h3>Ubah password</h3>
+    <p class="meta">Password baru 6 sampai 20 huruf atau angka, tanpa spasi. Password hanya bisa diubah 1 kali dalam seminggu.</p>
+    <form onsubmit="pwSubmit(event)">
+      <label>Password lama<span class="pw-wrap"><input name="old" type="password" autocomplete="current-password" required>${eyeBtn()}</span></label>
+      <label>Password baru<span class="pw-wrap"><input name="new" type="password" autocomplete="new-password" minlength="6" maxlength="20" required>${eyeBtn()}</span></label>
+      <label>Ulangi password baru<span class="pw-wrap"><input name="confirm" type="password" autocomplete="new-password" minlength="6" maxlength="20" required>${eyeBtn()}</span></label>
+      <button class="btn">Simpan password</button>
+    </form>
+  </section>`;
+}
+async function pwSubmit(e) {
+  e.preventDefault();
+  const g = (n) => e.target.elements[n].value;
+  if (g('new') !== g('confirm')) return toast('Konfirmasi password tidak sama');
+  try {
+    await api('password', { old: g('old'), new: g('new'), confirm: g('confirm') });
+    e.target.reset();
+    toast('Password berhasil diubah');
+  } catch (x) { toast(x.message); }
+}
+
+const TUT_BACKEND = {
+  title: 'Panduan Backend',
+  lead: 'Untuk Team Leader, Admin, dan Superadmin.',
+  sections: [
+    { h: 'Masuk', steps: [
+      'Masukkan ID Login dan password.',
+      'Akun karyawan biasa tidak memiliki menu ini. Akun tersebut langsung diarahkan ke form pengajuan.',
+    ] },
+    { h: 'Antrian (Team Leader)', steps: [
+      'Buka tab Antrian. Di sini tampil pengajuan yang menunggu tindakan Anda.',
+      'Buka pengajuan, lalu periksa jenis, tanggal, shift, alasan, dan foto.',
+      'Tekan Setujui untuk meneruskan pengajuan ke Admin.',
+      'Tekan Tolak untuk menolak. Isi catatan alasan penolakan.',
+    ] },
+    { h: 'Antrian (Admin)', steps: [
+      'Pengajuan yang sudah disetujui TL muncul di Antrian Admin.',
+      'Tekan Validasi untuk menyelesaikan pengajuan. Sel jadwal pada tanggal tersebut langsung terisi otomatis.',
+      'Tekan Kembalikan jika ada yang perlu diperbaiki. Isi catatan untuk karyawan.',
+      'Sel yang tidak cocok dengan jadwal tidak diubah. Alasannya tercatat di riwayat pengajuan.',
+    ] },
+    { h: 'Semua', steps: [
+      'Tab Semua menampilkan seluruh pengajuan.',
+      'Gunakan kolom pencarian dan filter status, jenis, serta tanggal untuk mencari pengajuan tertentu.',
+    ] },
+    { h: 'Rekap', steps: [
+      'Pilih bulan untuk melihat rekap Cuti, Sakit, dan Izin per karyawan.',
+    ] },
+    { h: 'Jadwal', steps: [
+      'Tab Jadwal menampilkan jadwal aktif semua departemen.',
+      'Pilih bulan. Tekan Unduh gambar (PNG) untuk menyimpan jadwal.',
+    ] },
+    { h: 'Profil dan password', steps: [
+      'Buka menu Profil untuk mengganti password akun Anda.',
+      'Password baru 6 sampai 20 huruf atau angka, tanpa spasi. Penggantian hanya bisa dilakukan 1 kali dalam seminggu.',
+    ] },
+  ],
+};
+function viewPanduan() {
+  const c = TUT_BACKEND;
+  return `<h2>${c.title}</h2><p class="meta" style="margin-bottom:8px">${c.lead}</p>
+  ${c.sections.map((sec) => `<section class="sheet"><h3>${sec.h}</h3><ol class="steps">${sec.steps.map((x) => `<li>${x}</li>`).join('')}</ol></section>`).join('')}`;
+}
+
 function viewLogin() {
+  if (V.lupa) return `<section class="auth"><div class="auth-top">${prefsBar()}</div><div class="brand-mark">PKY</div><h1>${t('app_name')}</h1>${hintBox()}</section>`;
   return `<section class="auth">
     <div class="auth-top">${prefsBar()}</div>
     <div class="brand-mark">PKY</div>
@@ -34,6 +140,7 @@ function viewLogin() {
       <label>${t('login_id')}<input name="login" autocomplete="username" autocapitalize="characters" required></label>
       <label>${t('password')}<span class="pw-wrap"><input name="pin" type="password" autocomplete="current-password" required><button type="button" class="pw-eye" aria-label="Lihat password" aria-pressed="false" onclick="App.togglePw(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
       <button class="btn">${t('login_btn')}</button>
+      <button type="button" class="link" onclick="openHint()">Lupa password atau ID?</button>
     </form></section>`;
 }
 
@@ -368,8 +475,9 @@ function render() {
   const u = S.user;
   if (!u) { $('#app').innerHTML = viewLogin(); return; }
   const count = V.reqs.filter(isTodo).length;
-  const body = V.tab === 'todo' ? viewTodo() : V.tab === 'all' ? viewAll() : V.tab === 'rekap' ? viewRekap() : V.tab === 'sched' ? viewSched() : viewUsers();
-  const items = TABS.map((k) => ({ k, label: t(TAB_LABEL[k]), badge: k === 'todo' ? count : 0 }));
+  const body = V.tab === 'todo' ? viewTodo() : V.tab === 'all' ? viewAll() : V.tab === 'rekap' ? viewRekap() : V.tab === 'sched' ? viewSched() : V.tab === 'profil' ? viewProfile() : V.tab === 'panduan' ? viewPanduan() : viewUsers();
+  const LABEL_BE = { profil: 'Profil', panduan: 'Panduan' };
+  const items = TABS.map((k) => ({ k, label: LABEL_BE[k] || t(TAB_LABEL[k]), badge: k === 'todo' ? count : 0 }));
   $('#app').innerHTML = App.shell({ u, items, active: V.tab, badge: count, link: { href: '/', label: t('frontend') } }) +
     `<main>${body}</main>`;
   watermark(u);

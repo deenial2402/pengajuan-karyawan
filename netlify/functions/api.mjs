@@ -1,7 +1,7 @@
 import { getStore } from '@netlify/blobs';
 import ExcelJS from 'exceljs';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { getUsers } from '../lib/sheets.mjs';
+import { batchUpdateValues, getUsers } from '../lib/sheets.mjs';
 import { sign, verify } from '../lib/session.mjs';
 import { readAll, appendOne, updateOne, LABEL, ConflictError } from '../lib/history.mjs';
 import { applyToJadwal, listJadwalMonths, scheduleCodes, validateDates, jadwalGambar, jadwalTabel } from '../lib/jadwal.mjs';
@@ -57,6 +57,45 @@ async function visible(u, scope) {
   return (await readAll())
     .filter((r) => canSee(u, r, scope))
     .sort((a, b) => b.created.localeCompare(a.created));
+}
+
+// Petunjuk lupa password atau ID. Tidak pernah mengembalikan password.
+async function hintRoute(req) {
+  const b = await req.json().catch(() => null);
+  const key = String(b?.login || '').trim().toLowerCase();
+  if (!key) return fail('Isi ID Login');
+  const u = (await getUsers({ fresh: true })).find((x) => x.id.toLowerCase() === key || (x.ops && x.ops.toLowerCase() === key));
+  if (!u || !u.active) return json({ status: 'hubungi' });
+  return json({ status: u.changed ? 'sudah_diubah' : 'belum_diubah', id: u.id });
+}
+
+const fmtTanggal = (ms) => new Date(ms).toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'long', year: 'numeric' });
+
+// Ubah password oleh pemilik akun. Ditulis langsung ke sheet Users (kolom E) dan waktunya ke kolom H.
+async function changePassword(u, req) {
+  const b = await req.json().catch(() => null);
+  if (!b) return fail('Data tidak valid');
+  const row = (await getUsers({ fresh: true })).find((x) => x.id === u.id);
+  if (!row) return fail('Akun tidak ditemukan', 404);
+  const oldP = String(b.old || '');
+  const newP = String(b.new || '');
+  const conf = String(b.confirm || '');
+  if (oldP !== row.pin) return fail('Password lama tidak sesuai', 403);
+  if (!/^[A-Za-z0-9]{6,20}$/.test(newP)) return fail('Password baru harus 6 sampai 20 huruf atau angka, tanpa spasi');
+  if (newP !== conf) return fail('Konfirmasi password tidak sama');
+  if (newP === oldP) return fail('Password baru harus berbeda dari password lama');
+  const last = row.lastChange ? Date.parse(row.lastChange) : 0;
+  const next = last + 7 * 864e5;
+  if (last && Date.now() < next) {
+    return fail(`Password hanya bisa diubah 1 kali dalam seminggu. Coba lagi mulai ${fmtTanggal(next)}.`, 429);
+  }
+  const tab = process.env.SHEET_TAB || 'Users';
+  await batchUpdateValues(process.env.SHEET_ID, [
+    { range: `${tab}!E${row.row}`, values: [[newP]] },
+    { range: `${tab}!H${row.row}`, values: [[new Date().toISOString()]] },
+  ]);
+  await getUsers({ fresh: true });
+  return json({ ok: true });
 }
 
 async function login(req) {
@@ -404,6 +443,7 @@ export default async (req) => {
   const m = req.method;
   try {
     if (p === 'login' && m === 'POST') return await login(req);
+    if (p === 'hint' && m === 'POST') return await hintRoute(req);
 
     const u = await auth(req);
     if (!u) return fail('Sesi berakhir, silakan masuk lagi', 401);
@@ -412,6 +452,7 @@ export default async (req) => {
     if (p === 'requests' && m === 'GET') return await listRequests(u, url);
     if (p === 'requests' && m === 'POST') return await createRequest(u, req);
     if (p === 'requests-edit' && m === 'POST') return await editRequest(u, req);
+    if (p === 'password' && m === 'POST') return await changePassword(u, req);
     if (p === 'act' && m === 'POST') return await act(u, req);
     if (p === 'cancel' && m === 'POST') return await cancel(u, req);
     if (p.startsWith('photos/') && m === 'GET') return await photos(u, decodeURIComponent(p.slice(7)));

@@ -96,10 +96,12 @@ export async function getUsers({ fresh = false } = {}) {
   const tab = process.env.SHEET_TAB || 'Users';
   if (!id) throw new Error('SHEET_ID belum diatur di Netlify');
 
-  const values = await readRange(id, `${tab}!A2:G`);
+  const values = await readRange(id, `${tab}!A2:H`);
   const rows = values
-    .filter((r) => String(r[0] || '').trim())
-    .map((r) => ({
+    .map((r, i) => ({ r, row: i + 2 }))
+    .filter(({ r }) => String(r[0] || '').trim())
+    .map(({ r, row }) => ({
+      row,
       id: String(r[0]).trim(),
       ops: String(r[1] || '').trim(),
       name: String(r[2] || '').trim(),
@@ -108,6 +110,9 @@ export async function getUsers({ fresh = false } = {}) {
       active: String(r[5] || 'Ya').trim().toLowerCase() !== 'tidak' && ROLES.includes(String(r[3] || '').trim().toLowerCase()),
       // operator / reguler / kosong. Kosong tidak dipaksa menjadi apa pun: tanpa label, dan akses tetap penuh.
       kind: (() => { const k = String(r[6] || '').trim().toLowerCase(); return k === 'operator' || k === 'reguler' ? k : ''; })(),
+      // Kolom H: waktu password terakhir diubah lewat aplikasi. Kosong = belum pernah diubah.
+      lastChange: String(r[7] || '').trim(),
+      changed: String(r[7] || '').trim() !== '',
     }));
 
   usersCache = { at: Date.now(), rows };

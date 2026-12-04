@@ -396,3 +396,8 @@ th { color: var(--mut); font-weight: 700; font-size: 12px; text-transform: upper
 .pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--mut); display: grid; place-items: center; cursor: pointer; padding: 0; }
 .pw-eye:hover, .pw-eye:focus-visible { background: var(--brand-soft); color: var(--brand-dark); outline: none; }
 .pw-eye svg { width: 20px; height: 20px; }
+
+/* Lupa password, tautan, dan petunjuk */
+.link { background: none; border: 0; padding: 0; margin: 14px auto 0; display: block; color: var(--brand-dark); text-decoration: underline; cursor: pointer; font: inherit; }
+.hint-box { margin-top: 14px; }
+.hint-result { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--brand-soft); color: var(--ink); line-height: 1.6; }
