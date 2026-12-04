@@ -1,6 +1,6 @@
 # Tutorial Pengajuan Karyawan — Palangka Raya DC
 
-_Versi terbaru: hanya Bahasa Indonesia dan mode terang, header tetap terlihat saat digulir, jadwal berbentuk tabel per departemen dengan tanggal tetap terlihat, ubah pengajuan sebelum disetujui TL._
+_Versi terbaru: login membaca data Users terbaru, tombol lihat password, akun karyawan langsung diarahkan ke form dari Backend, jadwal per departemen dengan header tetap terlihat, ubah pengajuan sebelum disetujui TL._
 
 Panduan ini berisi tiga bagian: cara deploy, cara mengisi spreadsheet, dan cara memakai aplikasi untuk Karyawan, Team Leader (TL), Admin, dan Superadmin.
 
@@ -38,6 +38,8 @@ Data disimpan di tiga tempat:
 
 ### 3.1 Spreadsheet Users (`SHEET_ID`)
 
+**Penting:** login hanya membaca tab `Users` di spreadsheet yang ID-nya diisi di `SHEET_ID`. Tab `Database` di spreadsheet Work Permit **tidak dipakai** untuk login. Mengubah data di tab Database tidak mengubah akses masuk.
+
 Tab bernama `Users` (bisa diubah lewat env `SHEET_TAB`, tetapi **jangan** mengisi `SHEET_TAB` di Netlify, lihat bagian Troubleshooting). Baris pertama adalah header, data mulai baris 2.
 
 | Kolom | Isi | Contoh |
@@ -52,6 +54,7 @@ Tab bernama `Users` (bisa diubah lewat env `SHEET_TAB`, tetapi **jangan** mengis
 
 Catatan:
 
+- Setiap kali masuk, aplikasi membaca tab Users langsung. Perubahan Userlevel, Jenis, PIN, atau Aktif berlaku pada saat akun masuk ulang.
 - Kolom D (Userlevel) wajib diisi dengan salah satu dari: `karyawan`, `tl`, `admin`, `superadmin`. Jika kosong atau tidak dikenal, akun **tidak bisa masuk**.
 - Jenis `reguler` (DW Reguler) bisa mengajukan semua jenis.
 - Jenis `operator` atau kosong hanya bisa mengajukan **Cuti** dan **Sakit**.
@@ -137,7 +140,7 @@ Untuk deploy ulang setelah mengubah kode atau env: **Deploys → Trigger deploy 
 
 ### 5.1 Karyawan (form `/`)
 
-1. Masuk dengan **ID Login** (Ops ID) dan **PIN**.
+1. Masuk dengan **ID Login** (Ops ID) dan **PIN**. Tekan ikon **mata** di kolom password untuk melihat atau menyembunyikan penulisan password.
 2. Pilih jenis pengajuan. Jenis yang tersedia mengikuti Jenis akun: DW Reguler melihat semua jenis, Operator dan Jenis kosong hanya Cuti dan Sakit.
 3. Pilih **bulan** dari daftar. Hanya bulan yang tab jadwalnya sudah ada yang muncul.
 4. Pilih tanggal dari **kalender**. Tanggal yang tidak bisa dipilih berwarna abu-abu.
@@ -166,6 +169,8 @@ Pengajuan yang masih *Menunggu TL* bisa dibatalkan oleh karyawan, atau **diubah*
 **Tukar Tanggal, Tambah Hari Kerja, dan Izin hanya untuk DW Reguler.**
 
 Tanggal hari ini dan tanggal yang sudah lewat tidak bisa dipilih. Resign (`R`) tidak bisa diajukan.
+
+**Akun karyawan membuka Backend:** akun dengan Userlevel `karyawan` yang masuk lewat `/backend/` langsung dialihkan ke form pengajuan di `/`. Tidak perlu masuk dua kali.
 
 ### 5.3 Team Leader (Backend `/backend/`)
 
@@ -240,6 +245,9 @@ Departemen ditentukan dari nama bagian di kolom A spreadsheet. Jika nama bagian 
 | Halaman lama masih tampil setelah deploy | Service worker menyimpan versi lama | Tutup tab, buka lagi. Jika belum berubah, lakukan hard refresh (Ctrl+F5) |
 | Pengajuan selesai tetapi jadwal tidak berubah | Tab bulan atau OpsID tidak cocok, atau `JADWAL_SHEET_ID` menunjuk ke file yang salah | Buka riwayat pengajuan, lihat `jadwal` di Riwayat (JSON) untuk melihat alasan sel dilewati |
 | Akun tidak bisa masuk | Akun nonaktif (kolom F `Tidak`), PIN salah, atau Userlevel (kolom D) kosong atau tidak dikenal | Cek kolom D, E, dan F di sheet Users |
+| Sudah mengubah Userlevel atau Jenis tetapi tetap tidak bisa masuk | Yang diubah adalah tab lain (misalnya Database di Work Permit), atau `SHEET_ID` menunjuk ke spreadsheet yang tidak punya tab Users tersebut | Pastikan tab `Users` yang diubah ada di spreadsheet dengan ID yang sama dengan `SHEET_ID` di Netlify. Ingat, Jenis hanya mengatur jenis pengajuan, tidak memengaruhi bisa atau tidaknya masuk |
+| Hak akses belum berubah setelah Userlevel diubah | Data Users di server disimpan sementara selama 60 detik | Tunggu satu menit, lalu keluar dan masuk ulang |
+| Akun karyawan terus diminta masuk di Backend | Akun memang bukan TL, Admin, atau Superadmin | Masuk lewat `/` (form pengajuan) |
 | Jenis Tukar Tanggal, Tambah Hari Kerja, atau Izin tidak muncul | Akun bukan DW Reguler | Isi kolom G dengan `reguler` jika memang DW Reguler |
 | Tombol **Ubah** tidak muncul | Pengajuan sudah disetujui TL atau bukan milik Anda | Ubah hanya tersedia selama status *Menunggu TL* |
 | *Pengajuan sudah disetujui TL atau diproses, tidak bisa diubah* | Pengajuan sudah diproses TL | Ajukan ulang jika perlu |
@@ -261,6 +269,9 @@ Departemen ditentukan dari nama bagian di kolom A spreadsheet. Jika nama bagian 
 - [ ] Tab bulan jadwal berformat `Jadwal <Bulan> <Tahun>` dan header OpsID ada di kolom C.
 - [ ] Satu pengajuan uji Cuti sudah dibuat, disetujui TL, lalu diselesaikan Admin. Sel tanggalnya berubah menjadi `C`.
 - [ ] Satu pengajuan uji Sakit dengan foto sudah dicoba.
+- [ ] Login memakai tombol mata untuk melihat password.
+- [ ] Akun karyawan yang masuk lewat `/backend/` langsung berada di form pengajuan.
+- [ ] Ubah Userlevel satu akun uji ke `tl` di sheet Users, lalu masuk ulang. Akun itu bisa masuk Backend.
 - [ ] Menu Jadwal karyawan hanya menampilkan departemen tempat akun itu bertugas.
 - [ ] Menu Jadwal Backend menampilkan semua bagian, dan header tanggal tetap terlihat saat digulir.
 - [ ] Unduh PNG berhasil di Backend dan karyawan.

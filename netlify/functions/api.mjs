@@ -63,7 +63,8 @@ async function login(req) {
   const { id = '', pin = '' } = await req.json().catch(() => ({}));
   const key = String(id).trim().toLowerCase();
   if (!key) return fail('ID wajib diisi', 400);
-  const u = (await getUsers()).find(
+  // Saat masuk, selalu baca sheet Users langsung agar perubahan Userlevel, Jenis, dan PIN langsung berlaku.
+  const u = (await getUsers({ fresh: true })).find(
     (x) => x.id.toLowerCase() === key || (x.ops && x.ops.toLowerCase() === key)
   );
   if (!u || !u.active || !u.pin || !safeEq(u.pin, String(pin))) return fail('ID atau password salah', 401);

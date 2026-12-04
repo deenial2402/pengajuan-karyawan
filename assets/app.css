@@ -389,3 +389,10 @@ th { color: var(--mut); font-weight: 700; font-size: 12px; text-transform: upper
 .jt-legend .k-l, .jt-legend .k-hln { background: #EEEBE7; color: #4A433E; } .jt-legend .k-c { background: #FDE0D6; color: #8A2410; }
 .jt-legend .k-s { background: #FBD5D9; color: #7A0A1E; } .jt-legend .k-i { background: #FFF0BF; color: #5A3F00; }
 .jt-legend .k-a, .jt-legend .k-ap { background: #F5B7C0; color: #6E0014; } .jt-legend .k-r { background: #3A3431; color: #FFFFFF; }
+
+/* Kolom password dengan tombol lihat/sembunyikan */
+.pw-wrap { position: relative; display: block; margin-top: 6px; }
+.pw-wrap input { width: 100%; padding-right: 48px; }
+.pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: var(--mut); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.pw-eye:hover, .pw-eye:focus-visible { background: var(--brand-soft); color: var(--brand-dark); outline: none; }
+.pw-eye svg { width: 20px; height: 20px; }

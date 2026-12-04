@@ -33,7 +33,7 @@ function viewLogin() {
     <form class="sheet" onsubmit="doLogin(event)">
       <p class="meta">${t('login_sub_fe')}</p>
       <label>${t('login_id')}<input name="login" autocomplete="username" autocapitalize="characters" required></label>
-      <label>${t('password')}<input name="pin" type="password" autocomplete="current-password" required></label>
+      <label>${t('password')}<span class="pw-wrap"><input name="pin" type="password" autocomplete="current-password" required><button type="button" class="pw-eye" aria-label="Lihat password" aria-pressed="false" onclick="App.togglePw(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
       <button class="btn">${t('login_btn')}</button>
     </form></section>`;
 }

@@ -89,8 +89,8 @@ export async function updateRange(spreadsheetId, range, rows) {
 const ROLES = ['karyawan', 'tl', 'admin', 'superadmin'];
 
 /** Daftar pengguna dari spreadsheet Users. */
-export async function getUsers() {
-  if (usersCache.rows && Date.now() - usersCache.at < TTL) return usersCache.rows;
+export async function getUsers({ fresh = false } = {}) {
+  if (!fresh && usersCache.rows && Date.now() - usersCache.at < TTL) return usersCache.rows;
 
   const id = process.env.SHEET_ID;
   const tab = process.env.SHEET_TAB || 'Users';
