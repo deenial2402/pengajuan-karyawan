@@ -27,3 +27,6 @@ export function dateProblem(type, code, shift, role) {
   }
   return 'jenis pengajuan tidak dikenal';
 }
+
+// Peran yang boleh melihat seluruh bagian jadwal. Karyawan hanya melihat bagiannya sendiri.
+export const LIHAT_SEMUA = ['tl', 'admin', 'superadmin'];

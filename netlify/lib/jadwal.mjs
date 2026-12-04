@@ -16,7 +16,7 @@
 // Sel yang tidak cocok dilewati dan dicatat sebagai "dilewati" supaya bisa dicek manual.
 // Penulisan dilakukan sekali (batch) setelah semua sel dicek. Jika gagal, tidak ada yang ditulis.
 import { readRange, batchUpdateValues, listSheetTitles } from './sheets.mjs';
-import { dateRange, dateProblem, MONTHS, WORK, OFF } from './aturan.mjs';
+import { dateRange, dateProblem, MONTHS, WORK, OFF, LIHAT_SEMUA } from './aturan.mjs';
 import { buildJadwalSvg } from './gambar.mjs';
 
 const LABEL = { cuti: 'Cuti', sakit: 'Sakit', izin: 'Izin', tambah: 'Tambah Hari Kerja', tukar: 'Tukar Tanggal' };
@@ -227,12 +227,67 @@ export async function validateDates({ type, ops, dates, shift, from, to }) {
   return { dates: kept, dropped, tanpaJadwal: false };
 }
 
-/** Gambar SVG satu bulan jadwal (seluruh karyawan). Melempar Error jika tab bulan belum ada. */
-export async function jadwalGambar(ym) {
+/** Mengubah isi tab bulan menjadi bagian-bagian (departemen) dan baris karyawan. */
+function parseTable(rows, ym) {
+  const head = rows.findIndex((row) => String(row[2] ?? '').trim().toLowerCase() === 'opsid');
+  if (head < 0) throw new Error('Baris header "OpsID" tidak ditemukan');
+  const hdr = rows[head];
+  const [yr, mo] = ym.split('-').map(Number);
+  const days = [];
+  for (let j = DAY_COL_FIRST; j <= DAY_COL_LAST; j++) {
+    const v = Number(String(hdr[j] ?? '').trim());
+    if (Number.isInteger(v) && v >= 1 && v <= 31) {
+      const w = new Date(Date.UTC(yr, mo - 1, v)).getUTCDay();
+      days.push({ j, d: v, wk: w === 0 || w === 6 });
+    }
+  }
+  // Departemen = nama bagian di kolom A (misalnya "DW REGULER PRIA"). Sub-blok "Tim n" di kolom E
+  // digabung ke departemen yang sama dan ditampilkan sebagai keterangan di kolom Role.
+  const sections = new Map();
+  let dept = null;
+  let tim = '';
+  for (let k = head + 1; k < rows.length; k++) {
+    const row = rows[k] || [];
+    const name = String(row[0] ?? '').trim();
+    const ops = String(row[2] ?? '').trim();
+    if (ops) {
+      if (!dept) { dept = 'Lainnya'; sections.set(dept, { title: dept, rows: [] }); }
+      const codes = {};
+      for (const x of days) codes[x.d] = String(row[x.j] ?? '').trim().toUpperCase();
+      const role = [String(row[3] ?? '').trim(), tim].filter(Boolean).join(' · ');
+      sections.get(dept).rows.push({ name, ops, role, codes });
+    } else if (name && name.toLowerCase() !== 'no name') {
+      dept = name;
+      tim = String(row[4] ?? '').trim();
+      if (!sections.has(dept)) sections.set(dept, { title: dept, rows: [] });
+    }
+  }
+  return {
+    ym,
+    days: days.map((x) => ({ d: x.d, wk: x.wk })),
+    sections: [...sections.values()].filter((s) => s.rows.length),
+  };
+}
+
+/**
+ * Tabel jadwal satu bulan untuk pengguna tertentu.
+ * Karyawan hanya menerima bagian (departemen) yang memuat OpsID-nya. TL, Admin, dan Superadmin menerima semua bagian.
+ */
+export async function jadwalTabel(ym, u) {
   const id = sheetId();
   const tab = tabName(ym);
   const titles = await listSheetTitles(id);
   if (!titles.includes(tab)) throw new Error(`Jadwal ${MONTHS[Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)} belum tersedia`);
   const rows = await readRange(id, `'${tab}'!A1:${READ_COLS}${READ_ROWS}`);
-  return buildJadwalSvg(rows, { ym });
+  const table = parseTable(rows, ym);
+  if (LIHAT_SEMUA.includes(u.role)) return { ...table, note: '' };
+  const me = String(u.ops || u.id || '').trim().toUpperCase();
+  // Karyawan melihat seluruh departemen tempat OpsID-nya berada, bukan departemen lain.
+  const sections = table.sections.filter((s) => s.rows.some((r) => r.ops.toUpperCase() === me));
+  return { ...table, sections, note: sections.length ? '' : 'OpsID Anda belum ditemukan di jadwal bulan ini.' };
+}
+
+/** Gambar SVG untuk unduhan PNG, berisi bagian yang boleh dilihat pengguna. */
+export async function jadwalGambar(ym, u) {
+  return buildJadwalSvg(await jadwalTabel(ym, u));
 }

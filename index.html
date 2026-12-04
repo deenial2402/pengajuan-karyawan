@@ -295,18 +295,30 @@ function viewList() {
   return `<h2>${t('tab_hist')}</h2>${V.reqs.length ? V.reqs.map(reqCard).join('') : `<div class="empty">${t('empty_hist')}</div>`}`;
 }
 
-/* ---------- Jadwal (gambar dari spreadsheet) ---------- */
+/* ---------- Jadwal (tabel dari spreadsheet, sticky header) ---------- */
 const BULAN_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const monthLabel = (ym) => { const [y, m] = ym.split('-'); return `${BULAN_ID[Number(m) - 1]} ${y}`; };
+const kelasKode = (c) => (c === 'A+' ? 'ap' : String(c || '').toLowerCase());
+const LEGENDA = [['1', 'Shift 1'], ['2', 'Shift 2'], ['3', 'Shift 3'], ['L', 'Libur'], ['HLN', 'Libur nasional'], ['C', 'Cuti'], ['S', 'Sakit'], ['I', 'Izin'], ['A', 'Alpa'], ['A+', 'Alpa+'], ['R', 'Resign']];
+function jadwalLegenda() {
+  return `<div class="jt-legend">${LEGENDA.map(([c, l]) => `<span><i class="cd k-${kelasKode(c)}">${esc(c)}</i>${esc(l)}</span>`).join('')}</div>`;
+}
+function jadwalTable(tb) {
+  const head = tb.days.map((x) => `<th class="${x.wk ? 'wk' : ''}">${x.d}</th>`).join('');
+  const body = tb.sections.map((s) => `<tr class="jt-sec"><td colspan="${2 + tb.days.length}">${esc(s.title)}</td></tr>` +
+    s.rows.map((r) => `<tr><td class="c-name">${esc(r.name)}</td><td class="c-role">${esc(r.role)}</td>${tb.days.map((x) => {
+      const c = (r.codes || {})[x.d] || '';
+      return `<td class="cd k-${kelasKode(c)}">${esc(c)}</td>`;
+    }).join('')}</tr>`).join('')).join('');
+  return `<div class="jt-wrap"><table class="jt"><thead><tr><th class="c-name">Nama</th><th class="c-role">Role</th>${head}</tr></thead>
+    <tbody>${body || `<tr><td colspan="${2 + tb.days.length}" class="jt-empty">Tidak ada data</td></tr>`}</tbody></table></div>`;
+}
+
 async function loadJadwal(ym) {
-  V.jadwalYm = ym; V.jadwalSrc = null; V.jadwalMsg = '';
+  V.jadwalYm = ym; V.jadwalTb = null; V.jadwalMsg = '';
   render();
-  try {
-    const r = await fetch('/api/jadwal-gambar?bulan=' + encodeURIComponent(ym), { headers: { authorization: 'Bearer ' + (S.tok || '') } });
-    if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || 'Jadwal tidak bisa dimuat'); }
-    if (V.jadwalSrc) URL.revokeObjectURL(V.jadwalSrc);
-    V.jadwalSrc = URL.createObjectURL(await r.blob());
-  } catch (x) { V.jadwalMsg = x.message; }
+  try { V.jadwalTb = await api('jadwal-tabel?bulan=' + encodeURIComponent(ym)); }
+  catch (x) { V.jadwalMsg = x.message; }
   render();
 }
 async function initJadwal() {
@@ -316,31 +328,39 @@ async function initJadwal() {
   const ym = V.jadwalBulan.includes(now) ? now : (V.jadwalBulan.find((b) => b > now) || V.jadwalBulan[V.jadwalBulan.length - 1] || now);
   if (V.jadwalBulan.length) await loadJadwal(ym); else { V.jadwalMsg = 'Belum ada jadwal bulan yang tersedia.'; render(); }
 }
-function savePng() {
-  if (!V.jadwalSrc) return;
-  const img = new Image();
-  img.onload = () => {
-    const k = 2;
-    const c = document.createElement('canvas');
-    c.width = img.naturalWidth * k; c.height = img.naturalHeight * k;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height);
-    ctx.scale(k, k); ctx.drawImage(img, 0, 0);
-    c.toBlob((blob) => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = `jadwal-${V.jadwalYm}.png`; a.click();
-    }, 'image/png');
-  };
-  img.src = V.jadwalSrc;
+async function savePng() {
+  if (!V.jadwalYm) return;
+  try {
+    const r = await fetch('/api/jadwal-gambar?bulan=' + encodeURIComponent(V.jadwalYm), { headers: { authorization: 'Bearer ' + (S.tok || '') } });
+    if (!r.ok) throw new Error('Gambar jadwal tidak bisa dibuat');
+    const url = URL.createObjectURL(await r.blob());
+    const img = new Image();
+    img.onload = () => {
+      const k = 2;
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth * k; c.height = img.naturalHeight * k;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.scale(k, k); ctx.drawImage(img, 0, 0);
+      c.toBlob((blob) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = `jadwal-${V.jadwalYm}.png`; a.click();
+        URL.revokeObjectURL(url);
+      }, 'image/png');
+    };
+    img.onerror = () => toast('Gambar jadwal tidak bisa dibuat');
+    img.src = url;
+  } catch (x) { toast(x.message); }
 }
 function viewSched() {
   if (!V.jadwalInit) initJadwal();
   const bulan = V.jadwalBulan || [];
+  const tb = V.jadwalTb;
   return `<h2>${t('sched_head')}</h2>
-  <p class="meta">Jadwal kerja bulanan langsung dari spreadsheet. Pilih bulan untuk melihatnya.</p>
+  <p class="meta">Jadwal kerja bulanan langsung dari spreadsheet. Anda hanya melihat departemen tempat Anda bertugas.</p>
   ${bulan.length ? `<div class="row"><label>Bulan<select onchange="loadJadwal(this.value)">${bulan.map((b) => `<option value="${b}" ${b === V.jadwalYm ? 'selected' : ''}>${monthLabel(b)}</option>`).join('')}</select></label>
-    <button type="button" class="ghost sm" onclick="savePng()" ${V.jadwalSrc ? '' : 'disabled'}>Unduh gambar (PNG)</button></div>` : ''}
-  ${V.jadwalSrc ? `<div class="jadwal-img"><img src="${V.jadwalSrc}" alt="Jadwal ${esc(V.jadwalYm)}"></div>` : `<div class="empty">${esc(V.jadwalMsg || 'Memuat jadwal…')}</div>`}`;
+    <button type="button" class="ghost sm" onclick="savePng()" ${tb ? '' : 'disabled'}>Unduh gambar (PNG)</button></div>` : ''}
+  ${tb ? `${jadwalLegenda()}${tb.note ? `<p class="meta">${esc(tb.note)}</p>` : ''}${jadwalTable(tb)}` : `<div class="empty">${esc(V.jadwalMsg || 'Memuat jadwal…')}</div>`}`;
 }
 
 /* ---------- Tutorial ---------- */
@@ -382,47 +402,10 @@ const TUT = {
       ]},
     ],
   },
-  en: {
-    title: 'Work Permit Guide',
-    lead: 'How to submit requests and track their status.',
-    sections: [
-      { h: 'Submitting a request', steps: [
-        'Open the Work Permit tab.',
-        'Choose a request type. Leave and Sick Leave are available to all employees. Date Swap, Extra Workday, and Permission are only available to Regular employees.',
-        'Fill in the dates. Leave and Sick Leave use Start and End. Permission and Extra Workday need one date. Date Swap uses the workday to swap and the replacement date.',
-        'For Sick Leave, Permission, and Extra Workday, choose Shift 1, Shift 2, or Shift 3.',
-        'Write the reason clearly.',
-        'Add supporting photos if you have any (optional, up to 3). For Sick Leave, the doctor’s note photo is required.',
-        'Tap Submit. Your request goes straight to your Team Leader.',
-      ]},
-      { h: 'Things to keep in mind', steps: [
-        'Dates cannot be earlier than today.',
-        'For Date Swap, the replacement date must be different from the workday to swap.',
-        'A submitted request cannot be edited. If something is wrong, open the History tab and tap Cancel request while it is still Waiting Team Leader Approval. Then submit a new one.',
-        'A request already approved by the Team Leader cannot be cancelled in the app. Contact your Team Leader.',
-      ]},
-      { h: 'Request flow', flow: true, steps: [
-        'You submit the request',
-        'Waiting Team Leader Approval',
-        'Waiting Admin Validation',
-        'Completed',
-      ], note: 'If it is rejected by the Team Leader or returned by the Admin, the status changes and the reason appears on the request card. A request you cancel yourself is marked Cancelled.' },
-      { h: 'Tracking status', steps: [
-        'Open the History tab to see all of your requests.',
-        'The colored stripe on each card shows the status: orange for waiting, blue for waiting validation, green for completed, red for rejected or returned, and gray for cancelled.',
-        'Notes from the Team Leader or Admin appear below the request card.',
-        'Tap Forward to WhatsApp to share the request details. Pick a contact in WhatsApp, then send.',
-      ]},
-      { h: 'Schedule', steps: [
-        'Open the Schedule tab to see the latest work schedule.',
-        'Tap Download to save the schedule (PDF or photo) to your device.',
-      ]},
-    ],
-  },
 };
 
 function viewTutorial() {
-  const c = TUT[App.prefs.lang] || TUT.id;
+  const c = TUT.id;
   return `<h2>${c.title}</h2><p class="meta" style="margin-bottom:8px">${c.lead}</p>
   ${c.sections.map((sec) => `<section class="sheet">
       <h3>${sec.h}</h3>

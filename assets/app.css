@@ -50,15 +50,18 @@ main > *:nth-child(2) { animation-delay: .05s; }
 main > *:nth-child(3) { animation-delay: .1s; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-/* Header: teks di atas pita oranye */
+/* Header sticky: latar charcoal (berbeda dari warna teks isi), teks putih, garis oranye di bawah */
 .top {
-  position: sticky; top: 0; z-index: 5;
-  color: var(--on-brand);
+  position: sticky; top: 0; z-index: 20;
+  color: #FFFFFF;
   display: flex; justify-content: flex-start; align-items: center; gap: 12px;
-  padding: 12px 14px; background: transparent;
+  padding: 10px 14px;
+  background: #2B2622;
+  border-bottom: 3px solid var(--brand);
+  box-shadow: 0 6px 16px -10px rgba(28,26,24,.6);
 }
-.top b { font-size: 17px; display: block; font-weight: 800; letter-spacing: -.01em; }
-.top small { opacity: .9; font-size: 12px; }
+.top b { font-size: 17px; display: block; font-weight: 800; letter-spacing: -.01em; color: #FFFFFF; }
+.top small { opacity: 1; font-size: 12px; color: #FFFFFF; }
 .prefs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 
 /* Tombol menu */
@@ -356,3 +359,33 @@ th { color: var(--mut); font-weight: 700; font-size: 12px; text-transform: upper
 /* Gambar jadwal dari spreadsheet: bisa digeser ke samping di layar kecil */
 .jadwal-img { overflow: auto; background: #fff; border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px; }
 .jadwal-img img { display: block; max-width: none; height: auto; }
+
+/* Tabel jadwal: header tanggal dan kolom Nama/Role tetap terlihat saat digulir */
+.jt-wrap { overflow: auto; max-height: 70vh; border: 1px solid var(--rule); border-radius: var(--radius); background: #fff; }
+.jt { border-collapse: separate; border-spacing: 0; font-size: 12px; color: #1C1A18; background: #fff; }
+.jt th, .jt td { border-bottom: 1px solid #EEE7E0; border-right: 1px solid #F1EBE5; padding: 4px 6px; white-space: nowrap; text-align: center; background: #fff; }
+.jt thead th { position: sticky; top: 0; z-index: 3; background: #2B2622; color: #FFFFFF; font-weight: 700; }
+.jt thead th.wk { background: #C93A1A; }
+.jt .c-name, .jt .c-role { position: sticky; text-align: left; z-index: 2; background: #fff; }
+.jt .c-name { left: 0; width: 170px; min-width: 170px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.jt .c-role { left: 170px; width: 170px; min-width: 170px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; color: #4A433E; }
+.jt thead .c-name, .jt thead .c-role { z-index: 4; background: #2B2622; color: #FFFFFF; }
+.jt tr.jt-sec td { position: sticky; left: 0; background: #FBEDE8; color: #8A2410; font-weight: 800; text-align: left; z-index: 2; }
+.jt td.cd { font-weight: 700; min-width: 30px; }
+.jt .k-1 { background: #DCEBFF; color: #1B3F8A; }
+.jt .k-2 { background: #D8F3E7; color: #0F6B4B; }
+.jt .k-3 { background: #EDE3FA; color: #5A2D94; }
+.jt .k-l, .jt .k-hln { background: #EEEBE7; color: #4A433E; }
+.jt .k-c { background: #FDE0D6; color: #8A2410; }
+.jt .k-s { background: #FBD5D9; color: #7A0A1E; }
+.jt .k-i { background: #FFF0BF; color: #5A3F00; }
+.jt .k-a, .jt .k-ap { background: #F5B7C0; color: #6E0014; }
+.jt .k-r { background: #3A3431; color: #FFFFFF; }
+.jt-empty { text-align: center; color: var(--mut); padding: 16px; }
+.jt-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; margin: 8px 0; color: var(--ink); }
+.jt-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.jt-legend i.cd { font-style: normal; font-weight: 700; min-width: 26px; text-align: center; padding: 2px 4px; border-radius: 4px; }
+.jt-legend .k-1 { background: #DCEBFF; color: #1B3F8A; } .jt-legend .k-2 { background: #D8F3E7; color: #0F6B4B; } .jt-legend .k-3 { background: #EDE3FA; color: #5A2D94; }
+.jt-legend .k-l, .jt-legend .k-hln { background: #EEEBE7; color: #4A433E; } .jt-legend .k-c { background: #FDE0D6; color: #8A2410; }
+.jt-legend .k-s { background: #FBD5D9; color: #7A0A1E; } .jt-legend .k-i { background: #FFF0BF; color: #5A3F00; }
+.jt-legend .k-a, .jt-legend .k-ap { background: #F5B7C0; color: #6E0014; } .jt-legend .k-r { background: #3A3431; color: #FFFFFF; }

@@ -1,6 +1,6 @@
 # Tutorial Pengajuan Karyawan — Palangka Raya DC
 
-_Versi terbaru: mode terang saja, ubah pengajuan sebelum disetujui TL, menu Jadwal berbentuk gambar dari spreadsheet._
+_Versi terbaru: hanya Bahasa Indonesia dan mode terang, header tetap terlihat saat digulir, jadwal berbentuk tabel per departemen dengan tanggal tetap terlihat, ubah pengajuan sebelum disetujui TL._
 
 Panduan ini berisi tiga bagian: cara deploy, cara mengisi spreadsheet, dan cara memakai aplikasi untuk Karyawan, Team Leader (TL), Admin, dan Superadmin.
 
@@ -13,7 +13,7 @@ Panduan ini berisi tiga bagian: cara deploy, cara mengisi spreadsheet, dan cara 
 | Form pengajuan | `/` | Karyawan (dan level lain yang punya akun) |
 | Backend | `/backend/` | TL, Admin, Superadmin |
 
-Aplikasi hanya tersedia dalam **mode terang**. Tidak ada pengaturan mode gelap, sehingga warna teks dan latar selalu sama di semua perangkat.
+Aplikasi hanya tersedia dalam **Bahasa Indonesia** dan **mode terang**. Tidak ada pilihan bahasa lain atau mode gelap.
 
 Data disimpan di tiga tempat:
 
@@ -203,25 +203,26 @@ Superadmin dapat melakukan semua aksi TL dan Admin. Rekap dan ekspor Excel terse
 
 ### 5.6 Menu Jadwal (Backend)
 
-Menu **Jadwal** menampilkan **jadwal aktif**: gambar yang dibuat langsung dari sheet jadwal bulan yang dipilih. Gambar ini yang dilihat karyawan.
+Menu **Jadwal** menampilkan **jadwal aktif** dalam bentuk tabel, langsung dari sheet jadwal bulan yang dipilih. Backend menampilkan **semua bagian** (departemen).
 
-- Pilih bulan dari daftar. Bulan yang dipilih secara otomatis adalah bulan berjalan.
-- Tekan **Unduh gambar (PNG)** untuk menyimpan gambar ke perangkat, misalnya untuk dibagikan.
-- Tidak perlu mengunggah apa pun. Jika jadwal di spreadsheet diubah, muat ulang halaman untuk melihat perubahannya.
-- Di bawahnya ada **Arsip unggahan (PDF atau foto)** untuk berkas lama. Berkas di arsip ini tidak mengubah jadwal aktif dan kalender pengajuan.
-
----
+- Pilih bulan dari daftar. Bulan berjalan dipilih otomatis.
+- Baris judul di kiri atas tabel (Nama) dan header tanggal tetap terlihat saat tabel digulir.
+- Tekan **Unduh gambar (PNG)** untuk menyimpan jadwal sebagai gambar.
+- Jika jadwal di spreadsheet diubah, muat ulang halaman untuk melihat perubahannya.
+- **Arsip unggahan (PDF atau foto)** di bagian bawah untuk berkas lama. Berkas di arsip tidak mengubah jadwal aktif.
 
 ### 5.7 Menu Jadwal (karyawan)
 
-Menu **Jadwal** menampilkan jadwal kerja bulanan dalam bentuk gambar, langsung dari spreadsheet.
+Menu **Jadwal** menampilkan jadwal kerja bulanan dalam bentuk tabel.
 
-1. Pilih bulan dari daftar. Bulan berjalan dipilih secara otomatis.
-2. Gambar menampilkan nama karyawan dan kode tiap tanggal, dengan warna sesuai legenda di bagian atas gambar.
-3. Tekan **Unduh gambar (PNG)** untuk menyimpan jadwal ke perangkat.
-4. Pada layar kecil, gambar bisa digeser ke samping.
+1. Pilih bulan dari daftar. Bulan berjalan dipilih otomatis.
+2. Anda hanya melihat **departemen tempat Anda bertugas**. Departemen lain tidak ditampilkan sama sekali.
+3. Baris judul departemen (misalnya *DW REGULER PRIA*) memisahkan kelompok. Kolom Role menampilkan jabatan dan tim.
+4. Kolom Nama dan Role tetap terlihat saat digeser ke kanan, dan baris tanggal tetap terlihat saat digulir ke bawah.
+5. Warna kotak mengikuti legenda di atas tabel. Abu-abu muda atau kolom merah tua menandai hari Sabtu dan Minggu.
+6. Tekan **Unduh gambar (PNG)** untuk menyimpan jadwal Anda ke perangkat.
 
-Gambar ini hanya menampilkan jadwal. Pengajuan tetap dibuat lewat menu Work Permit.
+Departemen ditentukan dari nama bagian di kolom A spreadsheet. Jika nama bagian di spreadsheet berubah, pastikan tetap sama dengan yang dimaksud.
 
 ## 6. Troubleshooting
 
@@ -243,9 +244,12 @@ Gambar ini hanya menampilkan jadwal. Pengajuan tetap dibuat lewat menu Work Perm
 | Tombol **Ubah** tidak muncul | Pengajuan sudah disetujui TL atau bukan milik Anda | Ubah hanya tersedia selama status *Menunggu TL* |
 | *Pengajuan sudah disetujui TL atau diproses, tidak bisa diubah* | Pengajuan sudah diproses TL | Ajukan ulang jika perlu |
 | *Jenis pengajuan tidak bisa diubah* | Jenis di form berbeda dengan pengajuan asli | Batalkan lalu ajukan ulang dengan jenis yang benar |
-| Gambar jadwal tidak muncul, muncul pesan *Jadwal … belum tersedia* | Tab bulan belum dibuat di spreadsheet jadwal | Buat tab `Jadwal <Bulan> <Tahun>` sesuai format |
-| Gambar jadwal tidak berubah setelah spreadsheet diubah | Browser menampilkan gambar lama | Muat ulang halaman (Ctrl+F5) |
-| Unduh gambar (PNG) tidak aktif | Gambar belum selesai dimuat | Tunggu gambar tampil, lalu tekan tombol lagi |
+| Jadwal tidak muncul, muncul pesan *Jadwal … belum tersedia* | Tab bulan belum dibuat di spreadsheet jadwal | Buat tab `Jadwal <Bulan> <Tahun>` sesuai format |
+| Jadwal menampilkan *Tidak ada data* atau *OpsID Anda belum ditemukan* | OpsID tidak ada di jadwal bulan itu | Pastikan OpsID Anda ada di kolom C tab bulan tersebut |
+| Karyawan melihat departemen yang salah | Nama bagian di kolom A spreadsheet tidak sesuai | Perbaiki nama bagian di spreadsheet |
+| Header tabel tidak menempel saat digulir | Browser memakai versi lama | Muat ulang (Ctrl+F5) |
+| Jadwal tidak berubah setelah spreadsheet diubah | Browser menampilkan data lama | Muat ulang halaman (Ctrl+F5) |
+| Unduh gambar (PNG) tidak aktif | Jadwal belum selesai dimuat | Tunggu tabel tampil, lalu tekan tombol lagi |
 
 ---
 
@@ -257,7 +261,10 @@ Gambar ini hanya menampilkan jadwal. Pengajuan tetap dibuat lewat menu Work Perm
 - [ ] Tab bulan jadwal berformat `Jadwal <Bulan> <Tahun>` dan header OpsID ada di kolom C.
 - [ ] Satu pengajuan uji Cuti sudah dibuat, disetujui TL, lalu diselesaikan Admin. Sel tanggalnya berubah menjadi `C`.
 - [ ] Satu pengajuan uji Sakit dengan foto sudah dicoba.
-- [ ] Menu Jadwal (karyawan dan Backend) menampilkan gambar untuk bulan berjalan.
+- [ ] Menu Jadwal karyawan hanya menampilkan departemen tempat akun itu bertugas.
+- [ ] Menu Jadwal Backend menampilkan semua bagian, dan header tanggal tetap terlihat saat digulir.
+- [ ] Unduh PNG berhasil di Backend dan karyawan.
+- [ ] Tidak ada tulisan bahasa Inggris atau tombol bahasa di halaman mana pun.
 - [ ] Uji ubah: buat pengajuan Cuti, tekan **Ubah**, ganti tanggal, simpan. Riwayat menampilkan catatan *edit*.
 - [ ] Setelah TL menyetujui, tombol **Ubah** sudah tidak tampil.
 - [ ] Akun uji dinonaktifkan atau dihapus setelah pengujian.

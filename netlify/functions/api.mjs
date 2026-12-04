@@ -4,7 +4,7 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { getUsers } from '../lib/sheets.mjs';
 import { sign, verify } from '../lib/session.mjs';
 import { readAll, appendOne, updateOne, LABEL, ConflictError } from '../lib/history.mjs';
-import { applyToJadwal, listJadwalMonths, scheduleCodes, validateDates, jadwalGambar } from '../lib/jadwal.mjs';
+import { applyToJadwal, listJadwalMonths, scheduleCodes, validateDates, jadwalGambar, jadwalTabel } from '../lib/jadwal.mjs';
 
 const BACKEND_ROLES = ['tl', 'admin', 'superadmin'];
 const TYPES = ['cuti', 'sakit', 'tukar', 'tambah', 'izin'];
@@ -422,11 +422,20 @@ export default async (req) => {
       if (!/^\d{4}-\d{2}$/.test(ym)) return fail('Bulan tidak valid');
       return json(await scheduleCodes(u.ops || u.id, ym));
     }
+    if (p === 'jadwal-tabel' && m === 'GET') {
+      const ym = url.searchParams.get('bulan') || '';
+      if (!/^\d{4}-\d{2}$/.test(ym)) return fail('Bulan tidak valid');
+      try {
+        return json(await jadwalTabel(ym, u));
+      } catch (e) {
+        return fail(e.message, 404);
+      }
+    }
     if (p === 'jadwal-gambar' && m === 'GET') {
       const ym = url.searchParams.get('bulan') || '';
       if (!/^\d{4}-\d{2}$/.test(ym)) return fail('Bulan tidak valid');
       try {
-        return new Response(await jadwalGambar(ym), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-store' } });
+        return new Response(await jadwalGambar(ym, u), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-store' } });
       } catch (e) {
         return fail(e.message, 404);
       }
