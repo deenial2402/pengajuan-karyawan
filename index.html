@@ -22,7 +22,7 @@ const SHIFT_TYPES = ['sakit', 'izin', 'tambah'];    // hanya ini yang memakai sh
 const KINDS = ['cuti', 'sakit', 'tukar', 'tambah', 'izin'];
 const V = { tab: 'form', type: 'cuti', note: '', photos: [], reqs: [], sched: [], picked: [], swapFrom: null, swapTo: null, shift: 1, bulan: undefined, loadingForm: false, month: null, codes: {}, ada: true };
 // Operator hanya boleh Cuti dan Sakit.
-const kindsFor = () => (S.user?.kind === 'reguler' ? KINDS : ['cuti', 'sakit']);
+const kindsFor = () => (V.editId ? [V.type] : S.user?.kind === 'reguler' ? KINDS : ['cuti', 'sakit']);
 
 /* ---------- Login ---------- */
 function viewLogin() {
@@ -91,7 +91,7 @@ async function loadForm() {
   try { V.bulan = (await api('jadwal-bulan')).bulan || []; }
   catch (x) { V.bulan = []; toast(x.message); }
   const now = today().slice(0, 7);
-  V.month = V.bulan.includes(now) ? now : (V.bulan.find((b) => b > now) || V.bulan[V.bulan.length - 1] || now);
+  V.month = V.month && V.bulan.includes(V.month) ? V.month : (V.bulan.includes(now) ? now : (V.bulan.find((b) => b > now) || V.bulan[V.bulan.length - 1] || now));
   await loadMonth(V.month);
 }
 
@@ -142,23 +142,26 @@ function viewForm() {
     dates = `<p class="meta">${hint}</p>${cal('pick', V.picked)}`;
   }
 
+  const editBanner = V.editId ? '<p class="meta"><b>Mengubah pengajuan.</b> Jenis pengajuan tidak bisa diubah. Pengajuan bisa diubah selama belum disetujui TL.</p>' : '';
   const photoLabel = tp === 'sakit' ? t('photo_doctor') : t('photo_support');
   return `${style}<div class="hero"><h2>${t('tab_work')}</h2></div>
   <div class="kinds">${kindsFor().map((k) => `<button type="button" class="kind ${k === tp ? 'on' : ''}" onclick="setType('${k}')"><b>${typeName(k)}</b><span>${t('hint_' + k)}</span></button>`).join('')}</div>
   <form class="sheet" onsubmit="send(event)">
     <div class="who"><span>${esc(S.user.name)}</span><span>${esc(opsText(S.user))}</span></div>
     ${monthSel}
+    ${editBanner}
     ${noJadwal}
     ${dates}
     ${SHIFT_TYPES.includes(tp) ? `<label>${t('shift')}<select name="shift" onchange="setShift(this.value)">${sel}</select></label>` : ''}
     <label>${t('reason')}<textarea name="note" required oninput="V.note=this.value">${esc(V.note)}</textarea></label>
     <div class="field">
+      ${V.editId && V.editPhotos ? `<p class="meta">Foto tersimpan: ${V.editPhotos}. Kosongkan jika tetap memakai foto lama.</p>` : ''}
       <span class="lbl">${photoLabel} ${tp === 'sakit' ? t('photo_hint_req') : t('photo_hint')}</span>
       <input id="fi" type="file" accept="image/*" multiple hidden onchange="addPh(this)">
       <button type="button" class="ghost" onclick="$('#fi').click()">${t('upload_photo')}</button>
       <div class="thumbs">${V.photos.map((p, i) => `<div><img src="${p}" alt=""><button type="button" onclick="rmPh(${i})" aria-label="×">×</button></div>`).join('')}</div>
     </div>
-    <button class="btn">${t('btn_send')}</button>
+    <button class="btn">${V.editId ? 'Simpan perubahan' : t('btn_send')}</button>${V.editId ? ' <button type="button" class="ghost" onclick="cancelEdit()">Batal ubah</button>' : ''}
   </form>`;
 }
 
@@ -167,6 +170,7 @@ async function send(e) {
   const tp = V.type;
   const g = (n) => e.target.elements[n]?.value;
   const body = { type: tp, shift: g('shift'), note: g('note'), photos: V.photos };
+  if (V.editId) body.id = V.editId;
   if (tp === 'tukar') {
     if (!V.swapFrom || !V.swapTo) return toast('Pilih tanggal kerja dan tanggal pengganti dari kalender');
     body.from = V.swapFrom; body.to = V.swapTo;
@@ -177,15 +181,13 @@ async function send(e) {
     body.from = V.picked[0];
     body.to = V.picked[V.picked.length - 1];
   }
-  if (body.type === 'sakit' && !V.photos.length) return toast(t('err_photo_sick'));
+  const hasPhoto = V.photos.length || (V.editId && V.editPhotos);
+  if (tp === 'sakit' && !hasPhoto) return toast(t('err_photo_sick'));
   try {
-    await api('requests', body);
-    toast(t('toast_sent'));
-    V.photos = [];
-    V.note = '';
-    V.picked = [];
-    V.swapFrom = null;
-    V.swapTo = null;
+    await api(V.editId ? 'requests-edit' : 'requests', body);
+    toast(V.editId ? 'Pengajuan diperbarui' : t('toast_sent'));
+    V.editId = null; V.editPhotos = 0;
+    V.photos = []; V.note = ''; V.picked = []; V.swapFrom = null; V.swapTo = null;
     V.tab = 'list';
     await load();
   } catch (x) { toast(x.message); }
@@ -255,7 +257,7 @@ function reqCard(r) {
     ${r.photos ? `<button class="ghost sm" onclick="showPh('${r.id}')">${t('view_photos', { n: r.photos })}</button>` : ''}
     ${r.log.map((l) => `<div class="log">${esc(l.by)} ${actLabel(l.action)}${l.note ? ' — ' + esc(l.note) : ''}</div>`).join('')}
     <div class="act"><a class="wa-btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(waText(r))}"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg><span>${t('btn_wa')}</span></a></div>
-    ${r.status === 'menunggu_tl' ? `<div class="act"><button class="btn sm danger" onclick="cancelReq('${r.id}')">${t('btn_cancel')}</button></div>` : ''}
+    ${r.status === 'menunggu_tl' ? `<div class="act"><button class="ghost sm" onclick="editReq('${r.id}')">Ubah</button><button class="btn sm danger" onclick="cancelReq('${r.id}')">${t('btn_cancel')}</button></div>` : ''}
   </article>`;
 }
 async function cancelReq(id) {
@@ -266,22 +268,79 @@ async function cancelReq(id) {
     await load();
   } catch (x) { toast(x.message); }
 }
+function editReq(id) {
+  const r = V.reqs.find((x) => x.id === id);
+  if (!r) return;
+  const dates = ([...(r.log || [])].reverse().find((l) => Array.isArray(l.dates)) || {}).dates || [];
+  V.editId = r.id;
+  V.type = r.type;
+  V.shift = r.shift || V.shift;
+  V.note = String(r.note || '').replace(/ \[Tanpa jadwal:[^\]]*\]$/, '');
+  V.editPhotos = Number(r.photos || 0);
+  V.photos = [];
+  if (r.type === 'tukar') { V.swapFrom = r.from; V.swapTo = r.to; V.picked = []; }
+  else { V.picked = dates.length ? [...dates] : [r.from]; V.swapFrom = null; V.swapTo = null; }
+  V.month = r.from.slice(0, 7);
+  V.bulan = undefined; // muat ulang daftar bulan dan jadwal
+  V.loadingForm = false;
+  V.tab = 'form';
+  render();
+}
+function cancelEdit() {
+  V.editId = null; V.editPhotos = 0; V.picked = []; V.swapFrom = null; V.swapTo = null;
+  V.photos = []; V.note = ''; V.tab = 'list'; render();
+}
+
 function viewList() {
   return `<h2>${t('tab_hist')}</h2>${V.reqs.length ? V.reqs.map(reqCard).join('') : `<div class="empty">${t('empty_hist')}</div>`}`;
 }
 
-/* ---------- Jadwal (unduh saja) ---------- */
-function viewSched() {
-  return `<h2>${t('sched_head')}</h2>
-  <p class="meta">${t('sched_hint')}</p>
-  ${V.sched.length ? V.sched.map((s) => `<article class="item">
-      <div class="row1"><div><h3>${esc(s.title)}</h3><div class="meta">${esc(s.name)} · ${t('uploaded_on')} ${fd(s.created.slice(0, 10))}</div></div></div>
-      <button class="btn sm" style="margin-top:10px" data-id="${s.id}" data-name="${esc(s.name)}" onclick="dl(this)">${t('btn_download')}</button>
-    </article>`).join('') : `<div class="empty">${t('sched_empty')}</div>`}`;
+/* ---------- Jadwal (gambar dari spreadsheet) ---------- */
+const BULAN_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const monthLabel = (ym) => { const [y, m] = ym.split('-'); return `${BULAN_ID[Number(m) - 1]} ${y}`; };
+async function loadJadwal(ym) {
+  V.jadwalYm = ym; V.jadwalSrc = null; V.jadwalMsg = '';
+  render();
+  try {
+    const r = await fetch('/api/jadwal-gambar?bulan=' + encodeURIComponent(ym), { headers: { authorization: 'Bearer ' + (S.tok || '') } });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || 'Jadwal tidak bisa dimuat'); }
+    if (V.jadwalSrc) URL.revokeObjectURL(V.jadwalSrc);
+    V.jadwalSrc = URL.createObjectURL(await r.blob());
+  } catch (x) { V.jadwalMsg = x.message; }
+  render();
 }
-async function dl(el) {
-  try { await download(el.dataset.id, el.dataset.name); toast(t('toast_downloaded')); }
-  catch (x) { toast(x.message); }
+async function initJadwal() {
+  V.jadwalInit = true;
+  try { V.jadwalBulan = (await api('jadwal-bulan')).bulan || []; } catch (x) { V.jadwalBulan = []; V.jadwalMsg = x.message; }
+  const now = today().slice(0, 7);
+  const ym = V.jadwalBulan.includes(now) ? now : (V.jadwalBulan.find((b) => b > now) || V.jadwalBulan[V.jadwalBulan.length - 1] || now);
+  if (V.jadwalBulan.length) await loadJadwal(ym); else { V.jadwalMsg = 'Belum ada jadwal bulan yang tersedia.'; render(); }
+}
+function savePng() {
+  if (!V.jadwalSrc) return;
+  const img = new Image();
+  img.onload = () => {
+    const k = 2;
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth * k; c.height = img.naturalHeight * k;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.scale(k, k); ctx.drawImage(img, 0, 0);
+    c.toBlob((blob) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = `jadwal-${V.jadwalYm}.png`; a.click();
+    }, 'image/png');
+  };
+  img.src = V.jadwalSrc;
+}
+function viewSched() {
+  if (!V.jadwalInit) initJadwal();
+  const bulan = V.jadwalBulan || [];
+  return `<h2>${t('sched_head')}</h2>
+  <p class="meta">Jadwal kerja bulanan langsung dari spreadsheet. Pilih bulan untuk melihatnya.</p>
+  ${bulan.length ? `<div class="row"><label>Bulan<select onchange="loadJadwal(this.value)">${bulan.map((b) => `<option value="${b}" ${b === V.jadwalYm ? 'selected' : ''}>${monthLabel(b)}</option>`).join('')}</select></label>
+    <button type="button" class="ghost sm" onclick="savePng()" ${V.jadwalSrc ? '' : 'disabled'}>Unduh gambar (PNG)</button></div>` : ''}
+  ${V.jadwalSrc ? `<div class="jadwal-img"><img src="${V.jadwalSrc}" alt="Jadwal ${esc(V.jadwalYm)}"></div>` : `<div class="empty">${esc(V.jadwalMsg || 'Memuat jadwal…')}</div>`}`;
 }
 
 /* ---------- Tutorial ---------- */

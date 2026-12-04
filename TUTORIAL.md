@@ -1,5 +1,7 @@
 # Tutorial Pengajuan Karyawan — Palangka Raya DC
 
+_Versi terbaru: mode terang saja, ubah pengajuan sebelum disetujui TL, menu Jadwal berbentuk gambar dari spreadsheet._
+
 Panduan ini berisi tiga bagian: cara deploy, cara mengisi spreadsheet, dan cara memakai aplikasi untuk Karyawan, Team Leader (TL), Admin, dan Superadmin.
 
 ---
@@ -10,6 +12,8 @@ Panduan ini berisi tiga bagian: cara deploy, cara mengisi spreadsheet, dan cara 
 |---|---|---|
 | Form pengajuan | `/` | Karyawan (dan level lain yang punya akun) |
 | Backend | `/backend/` | TL, Admin, Superadmin |
+
+Aplikasi hanya tersedia dalam **mode terang**. Tidak ada pengaturan mode gelap, sehingga warna teks dan latar selalu sama di semua perangkat.
 
 Data disimpan di tiga tempat:
 
@@ -141,7 +145,9 @@ Untuk deploy ulang setelah mengubah kode atau env: **Deploys → Trigger deploy 
 6. Isi **alasan**. Untuk Sakit, **foto surat dokter wajib** dilampirkan (maksimal 3 foto).
 7. Tekan **Kirim**. Status awal: *Menunggu TL*.
 
-Pengajuan yang masih *Menunggu TL* bisa dibatalkan oleh karyawan.
+Pengajuan yang masih *Menunggu TL* bisa dibatalkan oleh karyawan, atau **diubah**.
+
+**Mengubah pengajuan:** di daftar Histori, tekan **Ubah** pada pengajuan yang statusnya masih *Menunggu TL*. Form akan terbuka berisi data lama. Anda bisa mengganti tanggal, shift, alasan, dan foto (foto baru menggantikan foto lama; kosongkan jika tetap memakai foto lama). Jenis pengajuan tidak bisa diubah; jika salah jenis, batalkan lalu ajukan ulang. Setelah TL menyetujui, pengajuan tidak bisa diubah lagi.
 
 **Tukar Tanggal:** pilih dulu tanggal kerja yang ditukar (hanya hari kerja yang aktif), lalu tanggal pengganti (hanya hari libur yang aktif). Shift diambil otomatis dari tanggal kerja.
 
@@ -168,6 +174,7 @@ Tanggal hari ini dan tanggal yang sudah lewat tidak bisa dipilih. Resign (`R`) t
    - **Setujui**: status menjadi *Menunggu Admin*.
    - **Tolak**: wajib mengisi catatan. Pengajuan selesai dengan status *Ditolak TL*.
 3. Pengajuan yang sudah disetujui TL belum mengubah jadwal.
+4. TL tidak bisa mengubah isi pengajuan. Jika ada yang perlu diperbaiki, TL menolak dengan catatan agar karyawan mengajukan ulang.
 
 ### 5.4 Admin (Backend)
 
@@ -194,11 +201,27 @@ Sel yang tidak cocok tidak diubah dan dicatat dalam **Riwayat persetujuan** (JSO
 
 Superadmin dapat melakukan semua aksi TL dan Admin. Rekap dan ekspor Excel tersedia di Backend.
 
-### 5.6 Mengunggah jadwal (Backend)
+### 5.6 Menu Jadwal (Backend)
 
-Di menu **Jadwal** Backend, unggah file PDF atau foto jadwal (maksimal 4 MB). Karyawan bisa mengunduhnya dari Frontend. File ini terpisah dari sheet Jadwal dan tidak mengubah kalender pengajuan.
+Menu **Jadwal** menampilkan **jadwal aktif**: gambar yang dibuat langsung dari sheet jadwal bulan yang dipilih. Gambar ini yang dilihat karyawan.
+
+- Pilih bulan dari daftar. Bulan yang dipilih secara otomatis adalah bulan berjalan.
+- Tekan **Unduh gambar (PNG)** untuk menyimpan gambar ke perangkat, misalnya untuk dibagikan.
+- Tidak perlu mengunggah apa pun. Jika jadwal di spreadsheet diubah, muat ulang halaman untuk melihat perubahannya.
+- Di bawahnya ada **Arsip unggahan (PDF atau foto)** untuk berkas lama. Berkas di arsip ini tidak mengubah jadwal aktif dan kalender pengajuan.
 
 ---
+
+### 5.7 Menu Jadwal (karyawan)
+
+Menu **Jadwal** menampilkan jadwal kerja bulanan dalam bentuk gambar, langsung dari spreadsheet.
+
+1. Pilih bulan dari daftar. Bulan berjalan dipilih secara otomatis.
+2. Gambar menampilkan nama karyawan dan kode tiap tanggal, dengan warna sesuai legenda di bagian atas gambar.
+3. Tekan **Unduh gambar (PNG)** untuk menyimpan jadwal ke perangkat.
+4. Pada layar kecil, gambar bisa digeser ke samping.
+
+Gambar ini hanya menampilkan jadwal. Pengajuan tetap dibuat lewat menu Work Permit.
 
 ## 6. Troubleshooting
 
@@ -217,6 +240,12 @@ Di menu **Jadwal** Backend, unggah file PDF atau foto jadwal (maksimal 4 MB). Ka
 | Pengajuan selesai tetapi jadwal tidak berubah | Tab bulan atau OpsID tidak cocok, atau `JADWAL_SHEET_ID` menunjuk ke file yang salah | Buka riwayat pengajuan, lihat `jadwal` di Riwayat (JSON) untuk melihat alasan sel dilewati |
 | Akun tidak bisa masuk | Akun nonaktif (kolom F `Tidak`), PIN salah, atau Userlevel (kolom D) kosong atau tidak dikenal | Cek kolom D, E, dan F di sheet Users |
 | Jenis Tukar Tanggal, Tambah Hari Kerja, atau Izin tidak muncul | Akun bukan DW Reguler | Isi kolom G dengan `reguler` jika memang DW Reguler |
+| Tombol **Ubah** tidak muncul | Pengajuan sudah disetujui TL atau bukan milik Anda | Ubah hanya tersedia selama status *Menunggu TL* |
+| *Pengajuan sudah disetujui TL atau diproses, tidak bisa diubah* | Pengajuan sudah diproses TL | Ajukan ulang jika perlu |
+| *Jenis pengajuan tidak bisa diubah* | Jenis di form berbeda dengan pengajuan asli | Batalkan lalu ajukan ulang dengan jenis yang benar |
+| Gambar jadwal tidak muncul, muncul pesan *Jadwal … belum tersedia* | Tab bulan belum dibuat di spreadsheet jadwal | Buat tab `Jadwal <Bulan> <Tahun>` sesuai format |
+| Gambar jadwal tidak berubah setelah spreadsheet diubah | Browser menampilkan gambar lama | Muat ulang halaman (Ctrl+F5) |
+| Unduh gambar (PNG) tidak aktif | Gambar belum selesai dimuat | Tunggu gambar tampil, lalu tekan tombol lagi |
 
 ---
 
@@ -228,4 +257,7 @@ Di menu **Jadwal** Backend, unggah file PDF atau foto jadwal (maksimal 4 MB). Ka
 - [ ] Tab bulan jadwal berformat `Jadwal <Bulan> <Tahun>` dan header OpsID ada di kolom C.
 - [ ] Satu pengajuan uji Cuti sudah dibuat, disetujui TL, lalu diselesaikan Admin. Sel tanggalnya berubah menjadi `C`.
 - [ ] Satu pengajuan uji Sakit dengan foto sudah dicoba.
+- [ ] Menu Jadwal (karyawan dan Backend) menampilkan gambar untuk bulan berjalan.
+- [ ] Uji ubah: buat pengajuan Cuti, tekan **Ubah**, ganti tanggal, simpan. Riwayat menampilkan catatan *edit*.
+- [ ] Setelah TL menyetujui, tombol **Ubah** sudah tidak tampil.
 - [ ] Akun uji dinonaktifkan atau dihapus setelah pengujian.

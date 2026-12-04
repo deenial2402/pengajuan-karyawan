@@ -17,6 +17,7 @@
 // Penulisan dilakukan sekali (batch) setelah semua sel dicek. Jika gagal, tidak ada yang ditulis.
 import { readRange, batchUpdateValues, listSheetTitles } from './sheets.mjs';
 import { dateRange, dateProblem, MONTHS, WORK, OFF } from './aturan.mjs';
+import { buildJadwalSvg } from './gambar.mjs';
 
 const LABEL = { cuti: 'Cuti', sakit: 'Sakit', izin: 'Izin', tambah: 'Tambah Hari Kerja', tukar: 'Tukar Tanggal' };
 const CODE = { cuti: 'C', sakit: 'S', izin: 'I' };
@@ -47,7 +48,7 @@ const colLetter = (i) =>
 function planFor(r) {
   const shift = r.shift ? String(r.shift) : '';
   // Tanggal yang dipilih dari kalender disimpan di log pengajuan. Tanpa itu, pakai rentang Mulai-Sampai.
-  const sub = (r.log || []).find((l) => Array.isArray(l.dates));
+  const sub = [...(r.log || [])].reverse().find((l) => Array.isArray(l.dates));
   const days = sub ? sub.dates : dateRange(r.from, r.to);
   if (r.type === 'cuti') return days.map((date) => ({ date, mode: 'force' }));
   if (r.type === 'sakit' || r.type === 'izin') {
@@ -224,4 +225,14 @@ export async function validateDates({ type, ops, dates, shift, from, to }) {
   if (errs.length) throw new Error(`Tanggal tidak bisa dipilih: ${errs.join(', ')}`);
   if (!kept.length) throw new Error(`Tidak ada tanggal yang cocok dengan Shift ${shift}`);
   return { dates: kept, dropped, tanpaJadwal: false };
+}
+
+/** Gambar SVG satu bulan jadwal (seluruh karyawan). Melempar Error jika tab bulan belum ada. */
+export async function jadwalGambar(ym) {
+  const id = sheetId();
+  const tab = tabName(ym);
+  const titles = await listSheetTitles(id);
+  if (!titles.includes(tab)) throw new Error(`Jadwal ${MONTHS[Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)} belum tersedia`);
+  const rows = await readRange(id, `'${tab}'!A1:${READ_COLS}${READ_ROWS}`);
+  return buildJadwalSvg(rows, { ym });
 }

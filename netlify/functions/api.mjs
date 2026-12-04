@@ -4,7 +4,7 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { getUsers } from '../lib/sheets.mjs';
 import { sign, verify } from '../lib/session.mjs';
 import { readAll, appendOne, updateOne, LABEL, ConflictError } from '../lib/history.mjs';
-import { applyToJadwal, listJadwalMonths, scheduleCodes, validateDates } from '../lib/jadwal.mjs';
+import { applyToJadwal, listJadwalMonths, scheduleCodes, validateDates, jadwalGambar } from '../lib/jadwal.mjs';
 
 const BACKEND_ROLES = ['tl', 'admin', 'superadmin'];
 const TYPES = ['cuti', 'sakit', 'tukar', 'tambah', 'izin'];
@@ -76,35 +76,35 @@ async function listRequests(u, url) {
   return json({ requests: await visible(u, scope) });
 }
 
-async function createRequest(u, req) {
-  const b = await req.json().catch(() => null);
-  if (!b || !TYPES.includes(b.type)) return fail('Jenis pengajuan tidak valid');
+// Validasi isi pengajuan. Dipakai saat mengirim dan saat mengubah. Mengembalikan { err, code } atau { v }.
+async function checkInput(u, b) {
+  if (!b || !TYPES.includes(b.type)) return { err: 'Jenis pengajuan tidak valid' };
   // Tukar Tanggal, Tambah Hari Kerja, dan Izin hanya untuk DW Reguler.
   const allowedTypes = u.kind === 'reguler' ? TYPES : OPERATOR_TYPES;
-  if (!allowedTypes.includes(b.type)) return fail('Jenis pengajuan ini hanya tersedia untuk DW Reguler', 403);
+  if (!allowedTypes.includes(b.type)) return { err: 'Jenis pengajuan ini hanya tersedia untuk DW Reguler', code: 403 };
 
   let from = String(b.from || '');
-  if (!DATE.test(from)) return fail('Tanggal tidak valid');
+  if (!DATE.test(from)) return { err: 'Tanggal tidak valid' };
   // Tanggal dari kalender. Cuti dan Sakit boleh banyak tanggal, jenis lain tepat satu.
   let dates = Array.isArray(b.dates) ? [...new Set(b.dates.map(String))].sort() : [from];
-  if (!dates.length || !dates.every((d) => DATE.test(d))) return fail('Pilih tanggal dari kalender');
-  if (!RANGE_TYPES.includes(b.type) && dates.length > 1) return fail('Pilih satu tanggal');
+  if (!dates.length || !dates.every((d) => DATE.test(d))) return { err: 'Pilih tanggal dari kalender' };
+  if (!RANGE_TYPES.includes(b.type) && dates.length > 1) return { err: 'Pilih satu tanggal' };
 
   let to = from;
   if (RANGE_TYPES.includes(b.type)) to = String(b.to || from);
   if (b.type === 'tukar') {
     // Tukar tanggal: tanggal kerja yang ditukar (from) dan tanggal pengganti (to). Tidak memakai shift.
     to = String(b.to || '');
-    if (!DATE.test(to)) return fail('Isi tanggal pengganti');
-    if (to === from) return fail('Tanggal pengganti harus berbeda dari tanggal yang ditukar');
+    if (!DATE.test(to)) return { err: 'Isi tanggal pengganti' };
+    if (to === from) return { err: 'Tanggal pengganti harus berbeda dari tanggal yang ditukar' };
   }
-  if (!DATE.test(to)) return fail('Tanggal tidak valid');
-  if (from < today() || to < today()) return fail('Tanggal tidak boleh sebelum hari ini');
-  if (b.type !== 'tukar' && to < from) return fail('Tanggal selesai harus sama atau setelah tanggal mulai');
-  if (b.type !== 'tukar' && dates.some((d) => d < today())) return fail('Tanggal tidak boleh sebelum hari ini');
+  if (!DATE.test(to)) return { err: 'Tanggal tidak valid' };
+  if (from < today() || to < today()) return { err: 'Tanggal tidak boleh sebelum hari ini' };
+  if (b.type !== 'tukar' && to < from) return { err: 'Tanggal selesai harus sama atau setelah tanggal mulai' };
+  if (b.type !== 'tukar' && dates.some((d) => d < today())) return { err: 'Tanggal tidak boleh sebelum hari ini' };
 
   const note = String(b.note || '').trim();
-  if (!note) return fail('Alasan wajib diisi');
+  if (!note) return { err: 'Alasan wajib diisi' };
 
   // Periksa tanggal terhadap sheet Jadwal. Sakit dan Izin membuang tanggal yang tidak cocok.
   if (b.type === 'tukar') dates = [from, to];
@@ -112,45 +112,100 @@ async function createRequest(u, req) {
   try {
     check = await validateDates({ type: b.type, ops: u.ops || u.id, dates, shift: Number(b.shift) || null, from, to });
   } catch (e) {
-    return fail(e.message);
+    return { err: e.message };
   }
   dates = check.dates;
   if (b.type !== 'tukar') { from = dates[0]; to = dates[dates.length - 1]; }
 
   // Shift untuk Sakit, Izin, dan Tambah Hari Kerja.
   const shift = SHIFT_TYPES.includes(b.type) ? Number(b.shift) : null;
-  if (SHIFT_TYPES.includes(b.type) && ![1, 2, 3].includes(shift)) return fail('Pilih shift');
+  if (SHIFT_TYPES.includes(b.type) && ![1, 2, 3].includes(shift)) return { err: 'Pilih shift' };
 
-  const photos = Array.isArray(b.photos) ? b.photos.slice(0, 3) : [];
-  for (const p of photos) {
+  return { v: { type: b.type, from, to, dates, shift, note, check } };
+}
+
+function checkPhotos(list) {
+  for (const p of list) {
     if (typeof p !== 'string' || !p.startsWith('data:image/jpeg;base64,') || p.length > 1_500_000) {
-      return fail('Foto tidak valid atau terlalu besar');
+      return 'Foto tidak valid atau terlalu besar';
     }
   }
+  return null;
+}
 
+function noteText(v) {
+  return (v.note + (v.check.tanpaJadwal ? ' [Tanpa jadwal: OpsID tidak ditemukan di sheet Jadwal]' : '')).slice(0, 1000);
+}
+
+async function createRequest(u, req) {
+  const b = await req.json().catch(() => null);
+  const r0 = await checkInput(u, b);
+  if (r0.err) return fail(r0.err, r0.code || 400);
+  const photos = Array.isArray(b.photos) ? b.photos.slice(0, 3) : [];
+  const bad = checkPhotos(photos);
+  if (bad) return fail(bad);
   if (b.type === 'sakit' && photos.length < 1) return fail('Foto surat dokter wajib dilampirkan untuk Sakit');
 
+  const v = r0.v;
+  const at = new Date().toISOString();
   // Nama dan Ops ID diambil dari spreadsheet Users, bukan dari browser.
   const rec = {
     id: randomUUID(),
-    created: new Date().toISOString(),
+    created: at,
     uid: u.id,
     name: u.name,
     ops: u.ops,
-    type: b.type,
-    from,
-    to,
-    shift,
+    type: v.type,
+    from: v.from,
+    to: v.to,
+    shift: v.shift,
     shift2: null,
-    note: (note + (check.tanpaJadwal ? ' [Tanpa jadwal: OpsID tidak ditemukan di sheet Jadwal]' : '')).slice(0, 1000),
+    note: noteText(v),
     photos: photos.length,
     status: 'menunggu_tl',
-    log: [{ by: u.name, role: u.role, action: 'ajukan', note: '', at: new Date().toISOString(), via: 'frontend', dates, ...(check.dropped.length ? { dropped: check.dropped } : {}) }],
+    log: [{ by: u.name, role: u.role, action: 'ajukan', note: '', at, via: 'frontend', dates: v.dates, ...(v.check.dropped.length ? { dropped: v.check.dropped } : {}) }],
   };
 
   await appendOne(rec);
   if (photos.length) await photoStore().setJSON(`foto:${rec.id}`, photos);
   return json({ request: rec }, 201);
+}
+
+// Ubah pengajuan oleh pemiliknya. Hanya boleh selama status masih "menunggu TL" dan jenisnya tidak berubah.
+async function editRequest(u, req) {
+  const b = await req.json().catch(() => null);
+  if (!b) return fail('Data tidak valid');
+  const r = (await readAll({ fresh: true })).find((x) => x.id === b.id);
+  if (!r) return fail('Pengajuan tidak ditemukan', 404);
+  if (r.uid !== u.id) return fail('Hanya pemilik pengajuan yang bisa mengubah', 403);
+  if (r.status !== 'menunggu_tl') return fail('Pengajuan sudah disetujui TL atau diproses, tidak bisa diubah', 409);
+  if (b.type !== r.type) return fail('Jenis pengajuan tidak bisa diubah. Batalkan lalu ajukan ulang.');
+
+  const r0 = await checkInput(u, b);
+  if (r0.err) return fail(r0.err, r0.code || 400);
+
+  // Foto: jika dikirim foto baru, foto lama diganti. Jika tidak, foto lama tetap dipakai.
+  const newPhotos = Array.isArray(b.photos) && b.photos.length ? b.photos.slice(0, 3) : null;
+  if (newPhotos) {
+    const bad = checkPhotos(newPhotos);
+    if (bad) return fail(bad);
+  }
+  const finalCount = newPhotos ? newPhotos.length : Number(r.photos || 0);
+  if (r.type === 'sakit' && finalCount < 1) return fail('Foto surat dokter wajib dilampirkan untuk Sakit');
+
+  const v = r0.v;
+  const at = new Date().toISOString();
+  r.log = r.log || [];
+  Object.assign(r, { from: v.from, to: v.to, shift: v.shift, note: noteText(v), photos: finalCount });
+  r.log.push({ by: u.name, role: u.role, action: 'edit', note: '', at, via: 'frontend', dates: v.dates, ...(v.check.dropped.length ? { dropped: v.check.dropped } : {}) });
+  try {
+    await updateOne(r, 'menunggu_tl');
+  } catch (e) {
+    if (e instanceof ConflictError) return fail('Pengajuan baru saja diproses. Muat ulang halaman.', 409);
+    throw e;
+  }
+  if (newPhotos) await photoStore().setJSON(`foto:${r.id}`, newPhotos);
+  return json({ request: r });
 }
 
 async function act(u, req) {
@@ -355,6 +410,7 @@ export default async (req) => {
     if (p === 'me' && m === 'GET') return json({ user: pub(u) });
     if (p === 'requests' && m === 'GET') return await listRequests(u, url);
     if (p === 'requests' && m === 'POST') return await createRequest(u, req);
+    if (p === 'requests-edit' && m === 'POST') return await editRequest(u, req);
     if (p === 'act' && m === 'POST') return await act(u, req);
     if (p === 'cancel' && m === 'POST') return await cancel(u, req);
     if (p.startsWith('photos/') && m === 'GET') return await photos(u, decodeURIComponent(p.slice(7)));
@@ -365,6 +421,15 @@ export default async (req) => {
       const ym = url.searchParams.get('bulan') || '';
       if (!/^\d{4}-\d{2}$/.test(ym)) return fail('Bulan tidak valid');
       return json(await scheduleCodes(u.ops || u.id, ym));
+    }
+    if (p === 'jadwal-gambar' && m === 'GET') {
+      const ym = url.searchParams.get('bulan') || '';
+      if (!/^\d{4}-\d{2}$/.test(ym)) return fail('Bulan tidak valid');
+      try {
+        return new Response(await jadwalGambar(ym), { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-store' } });
+      } catch (e) {
+        return fail(e.message, 404);
+      }
     }
     if (p === 'jadwal' && m === 'GET') return await jadwalList();
     if (p === 'jadwal' && m === 'POST') return await jadwalCreate(u, req);

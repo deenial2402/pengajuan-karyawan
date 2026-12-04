@@ -1,21 +1,22 @@
 /* Palangka Raya DC · Work Permit — desain v2
    Arah: operasional lapangan. Oranye Shopee Express sebagai aksen tunggal,
    latar kertas hangat, garis kecepatan dari logo sebagai motif, gerak halus. */
+html { color-scheme: light; }
 :root {
-  --brand: #EE4D2D;
+  --brand: #D9401F;
   --brand-dark: #C93A1A;
   --brand-soft: #FDEDE8;
   --bg: #F6F3EF;
   --card: #FFFFFF;
   --paper: #FBF9F7;
   --ink: #1C1A18;
-  --mut: #6F6862;
+  --mut: #5C554F;
   --rule: #E8E1DA;
   --on-brand: #FFFFFF;
   --ok: #1E9A6F;
   --bad: #C8102E;
   --info: #2563C9;
-  --wait: #EE4D2D;
+  --wait: #D9401F;
   --sh1: #2563C9;
   --sh2: #1E9A6F;
   --sh3: #7A4BB0;
@@ -23,23 +24,6 @@
   --shadow: 0 1px 0 rgba(28,26,24,.04), 0 6px 18px -10px rgba(28,26,24,.18);
   --ease: cubic-bezier(.2,.8,.2,1);
 }
-:root[data-theme="dark"] {
-  --brand-soft: #3B1F17;
-  --bg: #141210;
-  --card: #1F1C1A;
-  --paper: #191614;
-  --ink: #F4EFEA;
-  --mut: #A69C94;
-  --rule: #322C28;
-  --ok: #3FD19C;
-  --bad: #FF6B7F;
-  --info: #7EA8FF;
-  --sh1: #7EA8FF;
-  --sh2: #3FD19C;
-  --sh3: #C7A2EE;
-  --shadow: 0 1px 0 rgba(0,0,0,.3), 0 8px 22px -12px rgba(0,0,0,.6);
-}
-
 * { box-sizing: border-box; }
 html, body {
   margin: 0; background: var(--bg); color: var(--ink);
@@ -54,7 +38,6 @@ body::before {
   background: var(--brand);
   clip-path: polygon(0 0, 100% 0, 100% 74%, 0 100%);
 }
-:root[data-theme="dark"] body::before { background: #5A2315; }
 
 h1, h2, h3 { margin: 0; font-weight: 800; line-height: 1.2; letter-spacing: -.02em; }
 h1 { font-size: 26px; }
@@ -369,3 +352,7 @@ th { color: var(--mut); font-weight: 700; font-size: 12px; text-transform: upper
 .wa-btn:hover { filter: brightness(1.05); }
 .wa-btn:active { transform: scale(.97); }
 .wa-btn:focus-visible { outline: 2px solid #1DAA53; outline-offset: 2px; }
+
+/* Gambar jadwal dari spreadsheet: bisa digeser ke samping di layar kecil */
+.jadwal-img { overflow: auto; background: #fff; border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px; }
+.jadwal-img img { display: block; max-width: none; height: auto; }

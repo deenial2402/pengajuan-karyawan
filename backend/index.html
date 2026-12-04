@@ -158,20 +158,65 @@ function viewAll() {
 }
 
 /* ---------- Jadwal (unggah & hapus) ---------- */
+const BULAN_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const monthLabel = (ym) => { const [y, m] = ym.split('-'); return `${BULAN_ID[Number(m) - 1]} ${y}`; };
+const monthNow = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Makassar', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7);
+async function loadJadwal(ym) {
+  V.jadwalYm = ym; V.jadwalSrc = null; V.jadwalMsg = '';
+  render();
+  try {
+    const r = await fetch('/api/jadwal-gambar?bulan=' + encodeURIComponent(ym), { headers: { authorization: 'Bearer ' + (S.tok || '') } });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || 'Jadwal tidak bisa dimuat'); }
+    if (V.jadwalSrc) URL.revokeObjectURL(V.jadwalSrc);
+    V.jadwalSrc = URL.createObjectURL(await r.blob());
+  } catch (x) { V.jadwalMsg = x.message; }
+  render();
+}
+async function initJadwal() {
+  V.jadwalInit = true;
+  try { V.jadwalBulan = (await api('jadwal-bulan')).bulan || []; } catch (x) { V.jadwalBulan = []; V.jadwalMsg = x.message; }
+  const now = monthNow();
+  const ym = V.jadwalBulan.includes(now) ? now : (V.jadwalBulan.find((b) => b > now) || V.jadwalBulan[V.jadwalBulan.length - 1] || now);
+  if (V.jadwalBulan.length) await loadJadwal(ym); else { V.jadwalMsg = 'Belum ada jadwal bulan yang tersedia.'; render(); }
+}
+function savePng() {
+  if (!V.jadwalSrc) return;
+  const img = new Image();
+  img.onload = () => {
+    const k = 2;
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth * k; c.height = img.naturalHeight * k;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.scale(k, k); ctx.drawImage(img, 0, 0);
+    c.toBlob((blob) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = `jadwal-${V.jadwalYm}.png`; a.click();
+    }, 'image/png');
+  };
+  img.src = V.jadwalSrc;
+}
 function viewSched() {
+  if (!V.jadwalInit) initJadwal();
+  const bulan = V.jadwalBulan || [];
   return `<h2>${t('sched_head')}</h2>
-  <form class="sheet" onsubmit="uploadSched(event)">
-    <h3>${t('sched_upload')}</h3>
-    <label>${t('sched_title')}<input name="title" required></label>
-    <label>${t('sched_file')}<input name="file" type="file" accept="application/pdf,image/*" required></label>
-    <button class="btn">${t('btn_upload')}</button>
-  </form>
-  ${V.sched.length ? V.sched.map((s) => `<article class="item" style="margin-top:10px">
-      <div class="row1"><div><h3>${esc(s.title)}</h3><div class="meta">${esc(s.name)} · ${t('uploaded_on')} ${fd(s.created.slice(0, 10))} ${t('by')} ${esc(s.by || '-')}</div></div></div>
-      <div class="row" style="margin-top:10px">
-        <button class="ghost sm" data-id="${s.id}" data-name="${esc(s.name)}" onclick="dl(this)">${t('btn_download')}</button>
-        <button class="btn sm danger" data-id="${s.id}" onclick="delSched(this)">${t('btn_delete')}</button>
-      </div></article>`).join('') : `<div class="empty">${t('sched_empty')}</div>`}`;
+  <p class="meta">Jadwal aktif diambil langsung dari spreadsheet. Gambar ini yang dilihat karyawan di menu Jadwal.</p>
+  ${bulan.length ? `<div class="row"><label>Bulan<select onchange="loadJadwal(this.value)">${bulan.map((b) => `<option value="${b}" ${b === V.jadwalYm ? 'selected' : ''}>${monthLabel(b)}</option>`).join('')}</select></label>
+    <button type="button" class="ghost sm" onclick="savePng()" ${V.jadwalSrc ? '' : 'disabled'}>Unduh gambar (PNG)</button></div>` : ''}
+  ${V.jadwalSrc ? `<div class="jadwal-img"><img src="${V.jadwalSrc}" alt="Jadwal ${esc(V.jadwalYm)}"></div>` : `<div class="empty">${esc(V.jadwalMsg || 'Memuat jadwal…')}</div>`}
+  <details class="sheet" style="margin-top:18px"><summary><b>Arsip unggahan (PDF atau foto)</b></summary>
+    <form onsubmit="uploadSched(event)" style="margin-top:12px">
+      <label>${t('sched_title')}<input name="title" required></label>
+      <label>${t('sched_file')}<input name="file" type="file" accept="application/pdf,image/*" required></label>
+      <button class="btn">${t('btn_upload')}</button>
+    </form>
+    ${V.sched.length ? V.sched.map((s) => `<article class="item" style="margin-top:10px">
+        <div class="row1"><div><h3>${esc(s.title)}</h3><div class="meta">${esc(s.name)} · ${t('uploaded_on')} ${fd(s.created.slice(0, 10))} ${t('by')} ${esc(s.by || '-')}</div></div></div>
+        <div class="row" style="margin-top:10px">
+          <button class="ghost sm" data-id="${s.id}" data-name="${esc(s.name)}" onclick="dl(this)">${t('btn_download')}</button>
+          <button class="btn sm danger" data-id="${s.id}" onclick="delSched(this)">${t('btn_delete')}</button>
+        </div></article>`).join('') : `<div class="empty">${t('sched_empty')}</div>`}
+  </details>`;
 }
 
 function readDataUrl(file) {

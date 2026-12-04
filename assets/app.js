@@ -103,16 +103,14 @@ const App = (() => {
 
   const prefs = {
     lang: localStorage.getItem('pk_lang') || 'id',
-    theme: localStorage.getItem('pk_theme') || (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+    theme: 'light', // aplikasi hanya memakai mode terang
   };
   const t = (k, v = {}) => (DICT[prefs.lang][k] ?? DICT.id[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '');
   const applyPrefs = () => { document.documentElement.dataset.theme = prefs.theme; document.documentElement.lang = prefs.lang; };
   applyPrefs();
   function toggleLang() { prefs.lang = prefs.lang === 'id' ? 'en' : 'id'; localStorage.setItem('pk_lang', prefs.lang); applyPrefs(); }
-  function toggleTheme() { prefs.theme = prefs.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('pk_theme', prefs.theme); applyPrefs(); }
   const prefsBar = () => `<div class="prefs">
-    <button type="button" class="ghost sm" onclick="App.toggleLang();render()" aria-label="${t('lang_switch')}">${prefs.lang === 'id' ? 'EN' : 'ID'}</button>
-    <button type="button" class="ghost sm" onclick="App.toggleTheme();render()">${prefs.theme === 'dark' ? t('theme_light') : t('theme_dark')}</button></div>`;
+    <button type="button" class="ghost sm" onclick="App.toggleLang();render()" aria-label="${t('lang_switch')}">${prefs.lang === 'id' ? 'EN' : 'ID'}</button></div>`;
 
   const locale = () => (prefs.lang === 'en' ? 'en-GB' : 'id-ID');
   const fd = (d) => new Date(d + 'T00:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
@@ -216,7 +214,6 @@ const App = (() => {
       <button type="button" class="menu-btn" onclick="App.openMenu()" aria-label="Menu"><span></span><span></span><span></span>${badge ? `<i class="dot">${badge}</i>` : ''}</button>
       <div class="who-top"><b>${esc(u.name)}</b><small>${esc(subOf(u))}</small></div>
       <div class="hbtns">
-        <button type="button" class="icon-btn" onclick="App.toggleTheme();render()" aria-label="${prefs.theme === 'dark' ? t('theme_light') : t('theme_dark')}" title="${prefs.theme === 'dark' ? t('theme_light') : t('theme_dark')}">${prefs.theme === 'dark' ? ICON.sun : ICON.moon}</button>
         <button type="button" class="icon-btn" onclick="App.logout()" aria-label="${t('logout')}" title="${t('logout')}">${ICON.out}</button>
       </div>
     </header>
@@ -234,7 +231,7 @@ const App = (() => {
   return {
     openMenu, closeMenu, shell,
     S, $, esc, fd, today, shiftTag, when, toast, api, download, saveSession, logout, watermark,
-    t, typeName, stLabel, actLabel, roleName, prefsBar, toggleLang, toggleTheme, prefs,
+    t, typeName, stLabel, actLabel, roleName, prefsBar, toggleLang, prefs,
     SH, ST_CLS, BACKEND_ROLES, opsText,
   };
 })();
