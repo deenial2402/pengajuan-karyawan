@@ -64,7 +64,8 @@ const timeCell = (v) => (isSerial(v) ? serialStr(v, true) : v);
 const dayCount = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1;
 
 const toRow = (r) => {
-  const v = { from: r.from, to: r.to, days: dayCount(r.from, r.to), shift: r.shift ?? '' };
+  const picked = (r.log || []).find((l) => Array.isArray(l.dates));
+  const v = { from: r.from, to: r.to, days: picked ? picked.dates.length : dayCount(r.from, r.to), shift: r.shift ?? '' };
   return [
     wib(r.created), r.ops, r.name,
     ...LAYOUT[r.type].mid.map((k) => v[k]),

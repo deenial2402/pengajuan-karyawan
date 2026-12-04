@@ -15,45 +15,43 @@
 //            tanggal pengganti -> shift asal, hanya jika tanggal pengganti masih libur.
 // Sel yang tidak cocok dilewati dan dicatat sebagai "dilewati" supaya bisa dicek manual.
 // Penulisan dilakukan sekali (batch) setelah semua sel dicek. Jika gagal, tidak ada yang ditulis.
-import { readRange, batchUpdateValues } from './sheets.mjs';
+import { readRange, batchUpdateValues, listSheetTitles } from './sheets.mjs';
+import { dateRange, dateProblem, MONTHS, WORK, OFF } from './aturan.mjs';
 
-const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const LABEL = { cuti: 'Cuti', sakit: 'Sakit', izin: 'Izin', tambah: 'Tambah Hari Kerja', tukar: 'Tukar Tanggal' };
 const CODE = { cuti: 'C', sakit: 'S', izin: 'I' };
-const WORK = ['1', '2', '3'];
-const OFF = ['L', 'HLN', ''];
 const DAY_COL_FIRST = 5;  // kolom F (indeks 0)
 const DAY_COL_LAST = 35;  // kolom AJ
 const READ_COLS = 'AJ';
 const READ_ROWS = 400;
 
+// Tidak ada cadangan ke spreadsheet lain: lebih baik gagal jelas daripada menulis ke file yang salah.
 const sheetId = () => {
-  const id = process.env.JADWAL_SHEET_ID || process.env.HISTORY_SHEET_ID;
-  if (!id) throw new Error('JADWAL_SHEET_ID belum diatur di Netlify');
+  const id = process.env.JADWAL_SHEET_ID;
+  if (!id) throw new Error('JADWAL_SHEET_ID belum diatur di Netlify. Pengajuan belum diselesaikan.');
   return id;
 };
 
-const tabFor = (ymd) => {
-  const [y, m] = ymd.split('-');
-  return `Jadwal ${BULAN[Number(m) - 1]} ${y}`;
+const tabName = (ym) => {
+  const [y, m] = ym.split('-');
+  return `Jadwal ${MONTHS[Number(m) - 1]} ${y}`;
 };
+const tabFor = (ymd) => tabName(ymd.slice(0, 7));
 
 // Indeks kolom (0-based) -> huruf A1, contoh 0 -> A, 5 -> F, 35 -> AJ.
 const colLetter = (i) =>
   (i >= 26 ? String.fromCharCode(64 + Math.floor(i / 26)) : '') + String.fromCharCode(65 + (i % 26));
 
-const dateRange = (from, to) => {
-  const out = [];
-  for (let t = Date.parse(from); t <= Date.parse(to); t += 864e5) out.push(new Date(t).toISOString().slice(0, 10));
-  return out;
-};
 
 /** Daftar langkah yang harus dilakukan untuk satu pengajuan. */
 function planFor(r) {
   const shift = r.shift ? String(r.shift) : '';
-  if (r.type === 'cuti') return dateRange(r.from, r.to).map((date) => ({ date, mode: 'force' }));
+  // Tanggal yang dipilih dari kalender disimpan di log pengajuan. Tanpa itu, pakai rentang Mulai-Sampai.
+  const sub = (r.log || []).find((l) => Array.isArray(l.dates));
+  const days = sub ? sub.dates : dateRange(r.from, r.to);
+  if (r.type === 'cuti') return days.map((date) => ({ date, mode: 'force' }));
   if (r.type === 'sakit' || r.type === 'izin') {
-    return dateRange(r.from, r.to).map((date) => ({ date, mode: 'shift', shift, code: CODE[r.type] }));
+    return days.map((date) => ({ date, mode: 'shift', shift, code: CODE[r.type] }));
   }
   if (r.type === 'tambah') return [{ date: r.from, mode: 'fill', shift }];
   if (r.type === 'tukar') return [{ date: r.from, mode: 'swapOut' }, { date: r.to, mode: 'swapIn' }];
@@ -143,4 +141,87 @@ export async function applyToJadwal(r) {
   if (swapShift) result.shift = Number(swapShift);
   if (updates.length) await batchUpdateValues(id, updates);
   return result;
+}
+
+/** Daftar bulan (YYYY-MM) yang tab jadwalnya sudah ada di spreadsheet, urut dari yang paling awal. */
+export async function listJadwalMonths() {
+  const titles = await listSheetTitles(sheetId());
+  const out = [];
+  for (const t of titles) {
+    const m = /^Jadwal (\w{3}) (\d{4})$/.exec(t);
+    if (!m) continue;
+    const idx = MONTHS.indexOf(m[1]);
+    if (idx >= 0) out.push(`${m[2]}-${String(idx + 1).padStart(2, '0')}`);
+  }
+  return out.sort();
+}
+
+/**
+ * Kode jadwal satu karyawan untuk satu bulan.
+ * tabExists: false jika tab bulan belum dibuat. hasRow: false jika OpsID tidak ada di jadwal.
+ * codes: { 'YYYY-MM-DD': '1' | 'L' | ... }
+ */
+export async function scheduleCodes(ops, ym) {
+  const id = sheetId();
+  const tab = tabName(ym);
+  const titles = await listSheetTitles(id);
+  if (!titles.includes(tab)) return { tab, tabExists: false, hasRow: false, codes: {} };
+
+  const rows = await readRange(id, `'${tab}'!A1:${READ_COLS}${READ_ROWS}`);
+  const head = rows.findIndex((row) => String(row[2] ?? '').trim().toLowerCase() === 'opsid');
+  if (head < 0) throw new Error(`Baris header "OpsID" tidak ditemukan di tab "${tab}"`);
+  const want = String(ops ?? '').trim().toUpperCase();
+  const i = rows.findIndex((row, k) => k > head && String(row[2] ?? '').trim().toUpperCase() === want);
+
+  const codes = {};
+  if (i >= 0) {
+    for (let j = DAY_COL_FIRST; j <= DAY_COL_LAST; j++) {
+      const day = String(rows[head][j] ?? '').trim();
+      if (!/^\d{1,2}$/.test(day)) continue;
+      codes[`${ym}-${day.padStart(2, '0')}`] = String(rows[i][j] ?? '').trim().toUpperCase();
+    }
+  }
+  return { tab, tabExists: true, hasRow: i >= 0, codes };
+}
+
+/**
+ * Memeriksa tanggal pengajuan terhadap sheet Jadwal.
+ * Mengembalikan { dates, dropped, tanpaJadwal }. Melempar Error dengan pesan untuk pengguna jika ditolak.
+ *  - Sakit dan Izin: tanggal yang tidak cocok dibuang (dropped), sisanya dipakai.
+ *  - Cuti, Tambah Hari Kerja, Tukar Tanggal: satu saja tidak cocok, seluruh pengajuan ditolak.
+ *  - OpsID tidak ada di jadwal: semua tanggal diterima dan tanpaJadwal = true (dicatat di keterangan).
+ */
+export async function validateDates({ type, ops, dates, shift, from, to }) {
+  if (type === 'tukar') {
+    const a = await scheduleCodes(ops, from.slice(0, 7));
+    const b = await scheduleCodes(ops, to.slice(0, 7));
+    if (!a.tabExists) throw new Error(`Jadwal bulan ${from.slice(0, 7)} belum tersedia`);
+    if (!b.tabExists) throw new Error(`Jadwal bulan ${to.slice(0, 7)} belum tersedia`);
+    if (!a.hasRow || !b.hasRow) return { dates: [from, to], dropped: [], tanpaJadwal: true };
+    const pa = dateProblem('tukar', a.codes[from], null, 'from');
+    const pb = dateProblem('tukar', b.codes[to], null, 'to');
+    const errs = [pa && `tanggal ditukar ${from}: ${pa}`, pb && `tanggal pengganti ${to}: ${pb}`].filter(Boolean);
+    if (errs.length) throw new Error(errs.join('; '));
+    return { dates: [from, to], dropped: [], tanpaJadwal: false };
+  }
+
+  const months = [...new Set(dates.map((d) => d.slice(0, 7)))];
+  const info = {};
+  for (const ym of months) {
+    info[ym] = await scheduleCodes(ops, ym);
+    if (!info[ym].tabExists) throw new Error(`Jadwal bulan ${ym} belum tersedia`);
+  }
+  if (!months.every((ym) => info[ym].hasRow)) return { dates, dropped: [], tanpaJadwal: true };
+
+  const kept = [], dropped = [], errs = [];
+  for (const d of dates) {
+    const code = info[d.slice(0, 7)].codes[d];
+    const p = code === undefined ? 'tanggal tidak ada di jadwal' : dateProblem(type, code, shift);
+    if (!p) kept.push(d);
+    else if (type === 'sakit' || type === 'izin') dropped.push(d);
+    else errs.push(`${d} (${p})`);
+  }
+  if (errs.length) throw new Error(`Tanggal tidak bisa dipilih: ${errs.join(', ')}`);
+  if (!kept.length) throw new Error(`Tidak ada tanggal yang cocok dengan Shift ${shift}`);
+  return { dates: kept, dropped, tanpaJadwal: false };
 }

@@ -20,7 +20,7 @@ const { S, $, esc, fd, today, shiftTag, when, toast, api, download, saveSession,
 const RANGE = ['cuti', 'sakit'];          // rentang tanggal
 const SHIFT_TYPES = ['sakit', 'izin', 'tambah'];    // hanya ini yang memakai shift
 const KINDS = ['cuti', 'sakit', 'tukar', 'tambah', 'izin'];
-const V = { tab: 'form', type: 'cuti', note: '', photos: [], reqs: [], sched: [] };
+const V = { tab: 'form', type: 'cuti', note: '', photos: [], reqs: [], sched: [], picked: [], swapFrom: null, swapTo: null, shift: 1, bulan: undefined, loadingForm: false, month: null, codes: {}, ada: true };
 // Operator hanya boleh Cuti dan Sakit.
 const kindsFor = () => (S.user?.kind === 'operator' ? ['cuti', 'sakit'] : KINDS);
 
@@ -50,34 +50,107 @@ async function doLogin(e) {
 }
 
 /* ---------- Work Permit (form) ---------- */
-function setType(k) { V.type = k; render(); }
+// Aturan tanggal harus sama dengan netlify/lib/aturan.mjs (dateProblem). Server tetap memeriksa ulang.
+const DOW = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const WORK_OK = ['1', '2', '3'];
+const OFF_OK = ['L', 'HLN', ''];
+
+function setType(k) { V.type = k; V.picked = []; V.swapFrom = null; V.swapTo = null; render(); }
+function setShift(n) { V.shift = Number(n); V.picked = []; render(); }
+
+function dayOk(role, k) {
+  if (!V.ada) return true;                       // OpsID tidak ada di jadwal: semua tanggal boleh (ditandai Tanpa jadwal)
+  const c = V.codes[k];
+  if (c === undefined || c === 'R') return false;
+  if (V.type === 'cuti') return WORK_OK.includes(c);
+  if (V.type === 'sakit' || V.type === 'izin') return String(V.shift) === c;
+  if (V.type === 'tambah') return OFF_OK.includes(c);
+  if (V.type === 'tukar') return role === 'from' ? WORK_OK.includes(c) : OFF_OK.includes(c);
+  return false;
+}
+
+function pickDay(role, k) {
+  if (V.type === 'tukar') { if (role === 'from') V.swapFrom = k; else V.swapTo = k; }
+  else if (V.type === 'tambah') V.picked = [k];
+  else V.picked = V.picked.includes(k) ? V.picked.filter((x) => x !== k) : [...V.picked, k].sort();
+  render();
+}
+
+async function loadMonth(ym) {
+  V.month = ym; V.codes = {}; V.ada = true;
+  try {
+    const d = await api('jadwal-hari?bulan=' + encodeURIComponent(ym));
+    V.codes = d.codes || {};
+    V.ada = !!d.hasRow;
+  } catch (x) { toast(x.message); }
+  render();
+}
+
+async function loadForm() {
+  V.loadingForm = true;
+  try { V.bulan = (await api('jadwal-bulan')).bulan || []; }
+  catch (x) { V.bulan = []; toast(x.message); }
+  const now = today().slice(0, 7);
+  V.month = V.bulan.includes(now) ? now : (V.bulan.find((b) => b > now) || V.bulan[V.bulan.length - 1] || now);
+  await loadMonth(V.month);
+}
+
+const monthName = (ym) => {
+  const [y, m] = ym.split('-').map(Number);
+  return new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1)));
+};
+
+function cal(role, picked) {
+  const [y, m] = V.month.split('-').map(Number);
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const now = today();
+  let h = DOW.map((x) => `<b class="dow">${x}</b>`).join('');
+  for (let i = 0; i < lead; i++) h += '<span></span>';
+  for (let d = 1; d <= days; d++) {
+    const k = `${V.month}-${String(d).padStart(2, '0')}`;
+    const can = k >= now && dayOk(role, k);
+    const on = Array.isArray(picked) ? picked.includes(k) : picked === k;
+    h += `<button type="button" class="day${on ? ' on' : ''}" ${can ? '' : 'disabled'} onclick="pickDay('${role}','${k}')">${d}</button>`;
+  }
+  return `<div class="cal">${h}</div>`;
+}
 
 function viewForm() {
   if (!kindsFor().includes(V.type)) V.type = 'cuti';
-  const tp = V.type, now = today();
-  const sel = [1, 2, 3].map((n) => `<option value="${n}">Shift ${n}</option>`).join('');
+  const tp = V.type;
+  const style = `<style>.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0}.cal .dow{font-size:12px;text-align:center;opacity:.7}.cal .day{padding:8px 0;border:1px solid #ccc;border-radius:8px;background:#fff;color:inherit;cursor:pointer}.cal .day:disabled{opacity:.35;cursor:not-allowed;text-decoration:line-through}.cal .day.on{background:#EE4D2D;color:#fff;border-color:#EE4D2D}</style>`;
+  if (V.bulan === undefined && !V.loadingForm) loadForm();
+  if (V.bulan === undefined) {
+    return `${style}<div class="hero"><h2>${t('tab_work')}</h2></div><p class="meta">Memuat jadwal…</p>`;
+  }
+  if (!V.bulan.length) {
+    return `${style}<div class="hero"><h2>${t('tab_work')}</h2></div><p class="meta">Belum ada jadwal yang tersedia di spreadsheet Work Permit.</p>`;
+  }
+
+  const sel = [1, 2, 3].map((n) => `<option value="${n}" ${n === V.shift ? 'selected' : ''}>Shift ${n}</option>`).join('');
+  const monthSel = `<label>Bulan<select onchange="loadMonth(this.value)">${V.bulan.map((b) => `<option value="${b}" ${b === V.month ? 'selected' : ''}>${monthName(b)}</option>`).join('')}</select></label>`;
+  const noJadwal = V.ada ? '' : '<p class="meta">OpsID Anda belum ada di jadwal bulan ini. Pengajuan tetap bisa dikirim dan akan ditandai "Tanpa jadwal".</p>';
+
   let dates;
   if (tp === 'tukar') {
-    dates = `<div class="swap">
-        <label class="swap-card"><span>${t('swap_from')}</span><input type="date" name="from" min="${now}" value="${now}" required></label>
-        <div class="swap-arrow" aria-hidden="true">⇄</div>
-        <label class="swap-card"><span>${t('swap_to')}</span><input type="date" name="to" min="${now}" required></label>
-      </div>
-      <p class="meta" style="margin-top:6px">${t('swap_hint')}</p>`;
-  } else if (RANGE.includes(tp)) {
-    dates = `<div class="row">
-        <label>${t('start')}<input type="date" name="from" min="${now}" value="${now}" required></label>
-        <label>${t('end')}<input type="date" name="to" min="${now}" value="${now}" required></label></div>`;
+    dates = `<p class="meta">Pilih tanggal kerja yang ingin ditukar, lalu tanggal libur pengganti.</p>
+      <b>Tanggal kerja yang ditukar</b>${cal('from', V.swapFrom)}
+      <b>Tanggal pengganti (libur)</b>${cal('to', V.swapTo)}`;
   } else {
-    dates = `<label>${t('date')}<input type="date" name="from" min="${now}" value="${now}" required></label>`;
+    const hint = tp === 'tambah' ? 'Pilih satu tanggal libur.' : 'Pilih tanggal dari kalender. Tanggal yang tidak bisa dipilih dibuat abu-abu.';
+    dates = `<p class="meta">${hint}</p>${cal('pick', V.picked)}`;
   }
+
   const photoLabel = tp === 'sakit' ? t('photo_doctor') : t('photo_support');
-  return `<div class="hero"><h2>${t('tab_work')}</h2></div>
+  return `${style}<div class="hero"><h2>${t('tab_work')}</h2></div>
   <div class="kinds">${kindsFor().map((k) => `<button type="button" class="kind ${k === tp ? 'on' : ''}" onclick="setType('${k}')"><b>${typeName(k)}</b><span>${t('hint_' + k)}</span></button>`).join('')}</div>
   <form class="sheet" onsubmit="send(event)">
     <div class="who"><span>${esc(S.user.name)}</span><span>${esc(opsText(S.user))}</span></div>
+    ${monthSel}
+    ${noJadwal}
     ${dates}
-    ${SHIFT_TYPES.includes(tp) ? `<label>${t('shift')}<select name="shift">${sel}</select></label>` : ''}
+    ${SHIFT_TYPES.includes(tp) ? `<label>${t('shift')}<select name="shift" onchange="setShift(this.value)">${sel}</select></label>` : ''}
     <label>${t('reason')}<textarea name="note" required oninput="V.note=this.value">${esc(V.note)}</textarea></label>
     <div class="field">
       <span class="lbl">${photoLabel} ${tp === 'sakit' ? t('photo_hint_req') : t('photo_hint')}</span>
@@ -91,22 +164,28 @@ function viewForm() {
 
 async function send(e) {
   e.preventDefault();
+  const tp = V.type;
   const g = (n) => e.target.elements[n]?.value;
-  const body = {
-    type: V.type,
-    from: g('from'),
-    to: g('to') || g('from'),
-    shift: g('shift'),
-    note: g('note'),
-    photos: V.photos,
-  };
-  if (body.type === 'tukar' && body.from === body.to) return toast(t('err_same_date'));
+  const body = { type: tp, shift: g('shift'), note: g('note'), photos: V.photos };
+  if (tp === 'tukar') {
+    if (!V.swapFrom || !V.swapTo) return toast('Pilih tanggal kerja dan tanggal pengganti dari kalender');
+    body.from = V.swapFrom; body.to = V.swapTo;
+  } else {
+    if (!V.picked.length) return toast('Pilih tanggal dari kalender');
+    if (tp === 'tambah' && V.picked.length > 1) return toast('Pilih satu tanggal');
+    body.dates = V.picked;
+    body.from = V.picked[0];
+    body.to = V.picked[V.picked.length - 1];
+  }
   if (body.type === 'sakit' && !V.photos.length) return toast(t('err_photo_sick'));
   try {
     await api('requests', body);
     toast(t('toast_sent'));
     V.photos = [];
     V.note = '';
+    V.picked = [];
+    V.swapFrom = null;
+    V.swapTo = null;
     V.tab = 'list';
     await load();
   } catch (x) { toast(x.message); }

@@ -121,3 +121,9 @@ export async function batchUpdateValues(spreadsheetId, data) {
     }),
   });
 }
+
+/** Nama semua tab di spreadsheet. */
+export async function listSheetTitles(spreadsheetId) {
+  const d = await sheetsFetch(`${spreadsheetId}?fields=sheets.properties.title`);
+  return (d.sheets || []).map((s) => s.properties.title);
+}

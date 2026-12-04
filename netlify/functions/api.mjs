@@ -4,7 +4,7 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { getUsers } from '../lib/sheets.mjs';
 import { sign, verify } from '../lib/session.mjs';
 import { readAll, appendOne, updateOne, LABEL, ConflictError } from '../lib/history.mjs';
-import { applyToJadwal } from '../lib/jadwal.mjs';
+import { applyToJadwal, listJadwalMonths, scheduleCodes, validateDates } from '../lib/jadwal.mjs';
 
 const BACKEND_ROLES = ['tl', 'admin', 'superadmin'];
 const TYPES = ['cuti', 'sakit', 'tukar', 'tambah', 'izin'];
@@ -12,7 +12,7 @@ const RANGE_TYPES = ['cuti', 'sakit']; // hanya ini yang boleh rentang tanggal
 const SHIFT_TYPES = ['sakit', 'izin', 'tambah']; // jenis yang memilih shift (shift Tukar Tanggal diambil dari jadwal)
 const OPERATOR_TYPES = ['cuti', 'sakit']; // Operator hanya boleh Cuti dan Sakit
 const T = { cuti: 'Cuti', sakit: 'Sakit', tukar: 'Tukar Tanggal', tambah: 'Tambah Hari Kerja', izin: 'Izin' };
-const ACT = { approve: 'menyetujui', reject: 'menolak', check: 'sudah memeriksa', return: 'mengembalikan', cancel: 'membatalkan' };
+const ACT = { ajukan: 'mengajukan', approve: 'menyetujui', reject: 'menolak', check: 'sudah memeriksa', return: 'mengembalikan', cancel: 'membatalkan' };
 const TZ = 'Asia/Jakarta'; // WIB (GMT+7)
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -81,8 +81,12 @@ async function createRequest(u, req) {
   if (!b || !TYPES.includes(b.type)) return fail('Jenis pengajuan tidak valid');
   if (u.kind === 'operator' && !OPERATOR_TYPES.includes(b.type)) return fail('Jenis pengajuan ini tidak tersedia untuk akun Anda', 403);
 
-  const from = String(b.from || '');
+  let from = String(b.from || '');
   if (!DATE.test(from)) return fail('Tanggal tidak valid');
+  // Tanggal dari kalender. Cuti dan Sakit boleh banyak tanggal, jenis lain tepat satu.
+  let dates = Array.isArray(b.dates) ? [...new Set(b.dates.map(String))].sort() : [from];
+  if (!dates.length || !dates.every((d) => DATE.test(d))) return fail('Pilih tanggal dari kalender');
+  if (!RANGE_TYPES.includes(b.type) && dates.length > 1) return fail('Pilih satu tanggal');
 
   let to = from;
   if (RANGE_TYPES.includes(b.type)) to = String(b.to || from);
@@ -95,9 +99,21 @@ async function createRequest(u, req) {
   if (!DATE.test(to)) return fail('Tanggal tidak valid');
   if (from < today() || to < today()) return fail('Tanggal tidak boleh sebelum hari ini');
   if (b.type !== 'tukar' && to < from) return fail('Tanggal selesai harus sama atau setelah tanggal mulai');
+  if (b.type !== 'tukar' && dates.some((d) => d < today())) return fail('Tanggal tidak boleh sebelum hari ini');
 
   const note = String(b.note || '').trim();
   if (!note) return fail('Alasan wajib diisi');
+
+  // Periksa tanggal terhadap sheet Jadwal. Sakit dan Izin membuang tanggal yang tidak cocok.
+  if (b.type === 'tukar') dates = [from, to];
+  let check;
+  try {
+    check = await validateDates({ type: b.type, ops: u.ops || u.id, dates, shift: Number(b.shift) || null, from, to });
+  } catch (e) {
+    return fail(e.message);
+  }
+  dates = check.dates;
+  if (b.type !== 'tukar') { from = dates[0]; to = dates[dates.length - 1]; }
 
   // Shift untuk Sakit, Izin, dan Tambah Hari Kerja.
   const shift = SHIFT_TYPES.includes(b.type) ? Number(b.shift) : null;
@@ -124,10 +140,10 @@ async function createRequest(u, req) {
     to,
     shift,
     shift2: null,
-    note: note.slice(0, 1000),
+    note: (note + (check.tanpaJadwal ? ' [Tanpa jadwal: OpsID tidak ditemukan di sheet Jadwal]' : '')).slice(0, 1000),
     photos: photos.length,
     status: 'menunggu_tl',
-    log: [],
+    log: [{ by: u.name, role: u.role, action: 'ajukan', note: '', at: new Date().toISOString(), via: 'frontend', dates, ...(check.dropped.length ? { dropped: check.dropped } : {}) }],
   };
 
   await appendOne(rec);
@@ -342,6 +358,12 @@ export default async (req) => {
     if (p.startsWith('photos/') && m === 'GET') return await photos(u, decodeURIComponent(p.slice(7)));
     if (p === 'users' && m === 'GET') return await users(u);
     if (p === 'export' && m === 'GET') return await exportXlsx(u, url);
+    if (p === 'jadwal-bulan' && m === 'GET') return json({ bulan: await listJadwalMonths() });
+    if (p === 'jadwal-hari' && m === 'GET') {
+      const ym = url.searchParams.get('bulan') || '';
+      if (!/^\d{4}-\d{2}$/.test(ym)) return fail('Bulan tidak valid');
+      return json(await scheduleCodes(u.ops || u.id, ym));
+    }
     if (p === 'jadwal' && m === 'GET') return await jadwalList();
     if (p === 'jadwal' && m === 'POST') return await jadwalCreate(u, req);
     if (p.startsWith('jadwal/') && m === 'GET') return await jadwalFile(decodeURIComponent(p.slice(7)));
